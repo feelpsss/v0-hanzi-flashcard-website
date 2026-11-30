@@ -5,7 +5,7 @@ import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, ChevronDown, ChevronUp, FolderOpen } from "lucide-react"
+import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
@@ -23,7 +23,6 @@ export default function HomePage() {
   const [hanziSearchError, setHanziSearchError] = useState("")
   const [hasMoreHanziSearchResults, setHasMoreHanziSearchResults] = useState(false)
   const [addSource, setAddSource] = useState<"library" | "category" | null>(null)
-  const [showAllFlashcards, setShowAllFlashcards] = useState(false)
   const homeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
@@ -481,12 +480,15 @@ export default function HomePage() {
             )}
 
             {flashcards.length > 0 ? (
-              <div className="space-y-4 py-5">
-                <div className="flex flex-wrap gap-2">
-                  {flashcards.slice(0, showAllFlashcards ? undefined : 20).map((card, index) => (
+              <div className="py-5">
+                <div
+                  aria-label="Prévia dos flashcards"
+                  className="flex max-h-[min(40vh,20rem)] flex-wrap gap-2 overflow-hidden p-2"
+                >
+                  {flashcards.map((card, index) => (
                     <div
-                      key={index}
-                      className="group relative w-12 h-12 border border-border rounded flex items-center justify-center text-2xl bg-card hover:shadow-md transition-shadow"
+                      key={`${card.hanzi}-${index}`}
+                      className="group relative flex size-12 items-center justify-center rounded border border-border bg-card text-2xl transition-shadow hover:shadow-md"
                     >
                       {card.hanzi}
                       <button
@@ -494,7 +496,7 @@ export default function HomePage() {
                           e.stopPropagation()
                           handleDeleteCard(index)
                         }}
-                        className="absolute -top-2 -right-2 w-5 h-5 bg-destructive text-destructive-foreground rounded-full flex items-center justify-center text-xs font-bold opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity shadow-md hover:scale-110"
+                        className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground opacity-100 shadow-md transition-opacity hover:scale-110 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                         aria-label={`Remover ${card.hanzi}`}
                       >
                         ×
@@ -502,18 +504,6 @@ export default function HomePage() {
                     </div>
                   ))}
                 </div>
-                {flashcards.length > 20 && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setShowAllFlashcards((current) => !current)}
-                    aria-expanded={showAllFlashcards}
-                  >
-                    {showAllFlashcards ? <ChevronUp aria-hidden="true" className="mr-2 h-4 w-4" /> : <ChevronDown aria-hidden="true" className="mr-2 h-4 w-4" />}
-                    {showAllFlashcards ? "Mostrar menos" : `Ver todos os ${flashcards.length} hanzis`}
-                  </Button>
-                )}
               </div>
             ) : (
               <div className="py-12 text-center text-muted-foreground space-y-2">
