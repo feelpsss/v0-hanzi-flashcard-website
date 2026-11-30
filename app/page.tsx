@@ -627,61 +627,49 @@ export default function HomePage() {
                 </div>
               )}
 
-              <div className="rounded-lg border border-border p-3">
-                {!isCreatingFlashcardCategory ? (
-                  <div className="flex flex-col gap-3">
-                    <div>
-                      <p className="text-sm font-medium">Transformar em categoria</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {flashcards.length === 0
-                          ? "Adicione hanzis para criar uma categoria reutilizável."
-                          : `Salve ${flashcards.length === 1 ? "este hanzi" : "estes " + flashcards.length + " hanzis"} como uma categoria reutilizável.`}
-                      </p>
-                    </div>
+              {isCreatingFlashcardCategory && (
+                <div className="flex flex-col gap-3">
+                  <div>
+                    <label htmlFor="flashcard-category-name" className="text-sm font-medium">Nome da categoria</label>
+                    <Input
+                      id="flashcard-category-name"
+                      value={flashcardCategoryName}
+                      onChange={(event) => setFlashcardCategoryName(event.target.value)}
+                      placeholder="Ex.: Vocabulário da semana"
+                      className="mt-1.5"
+                    />
+                    {flashcardCategoryName.trim() && customCategories.some(
+                      (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
+                    ) && <p className="mt-1.5 text-sm text-destructive" role="alert">Já existe uma categoria com esse nome.</p>}
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => {
+                      setIsCreatingFlashcardCategory(false)
+                      setFlashcardCategoryName("")
+                    }}>Cancelar</Button>
                     <Button
                       type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={flashcards.length === 0}
-                      onClick={() => setIsCreatingFlashcardCategory(true)}
-                    >
-                      <FolderPlus aria-hidden="true" className="mr-2 h-4 w-4" />
-                      Criar categoria com seleção
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-3">
-                    <div>
-                      <label htmlFor="flashcard-category-name" className="text-sm font-medium">Nome da categoria</label>
-                      <Input
-                        id="flashcard-category-name"
-                        value={flashcardCategoryName}
-                        onChange={(event) => setFlashcardCategoryName(event.target.value)}
-                        placeholder="Ex.: Vocabulário da semana"
-                        className="mt-1.5"
-                      />
-                      {flashcardCategoryName.trim() && customCategories.some(
+                      disabled={!flashcardCategoryName.trim() || customCategories.some(
                         (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
-                      ) && <p className="mt-1.5 text-sm text-destructive" role="alert">Já existe uma categoria com esse nome.</p>}
-                    </div>
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" variant="outline" onClick={() => {
-                        setIsCreatingFlashcardCategory(false)
-                        setFlashcardCategoryName("")
-                      }}>Cancelar</Button>
-                      <Button
-                        type="button"
-                        disabled={!flashcardCategoryName.trim() || customCategories.some(
-                          (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
-                        )}
-                        onClick={handleCreateFlashcardCategory}
-                      >Salvar categoria</Button>
-                    </div>
+                      )}
+                      onClick={handleCreateFlashcardCategory}
+                    >Salvar categoria</Button>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
-              <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
+              <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 sm:grid-cols-3">
+                {!isCreatingFlashcardCategory && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={flashcards.length === 0}
+                    onClick={() => setIsCreatingFlashcardCategory(true)}
+                    className="px-2"
+                  >
+                    <FolderPlus aria-hidden="true" className="mr-2 h-4 w-4" />Transformar em categoria
+                  </Button>
+                )}
                 <Button onClick={handleExport} disabled={flashcards.length === 0} variant="outline" className="px-2">
                   <Download className="mr-2 h-4 w-4" />Exportar
                 </Button>
