@@ -556,16 +556,19 @@ export function HanziCatalog({
             ) : (
               <ul className="flex flex-wrap gap-2">
                 {selectedCards.map((card) => (
-                  <li key={card.hanzi} className="flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm">
-                    <span lang="zh" className="text-lg">{card.hanzi}</span>
-                    <span className="max-w-28 truncate text-muted-foreground">{card.meaning}</span>
+                  <li
+                    key={card.hanzi}
+                    title={`${card.hanzi} · ${card.pinyin || "Leitura não cadastrada"} · ${card.meaning || "Significado não cadastrado"}`}
+                    className="group relative flex size-12 items-center justify-center rounded border border-border bg-card text-2xl transition-shadow hover:shadow-md"
+                  >
+                    <span lang="zh">{card.hanzi}</span>
                     <button
                       type="button"
                       onClick={() => removeCardFromCart(card.hanzi)}
                       aria-label={`Remover ${card.hanzi} do carrinho`}
-                      className="rounded-full p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground opacity-100 shadow-md transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                     >
-                      <X className="size-4" />
+                      <X aria-hidden="true" className="size-3" />
                     </button>
                   </li>
                 ))}
