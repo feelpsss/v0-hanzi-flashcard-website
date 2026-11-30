@@ -498,13 +498,6 @@ export function HanziCatalog({
                   <span className="mb-2 block text-4xl" lang="zh">{entry.character}</span>
                   <span className="block text-sm text-muted-foreground">{entry.pinyin[0] ?? "Leitura não cadastrada"}</span>
                   <span className="mt-1 block text-balance text-xs text-muted-foreground">{entry.meanings[0] ?? "Significado não cadastrado"}</span>
-                  {(entry.strokeCount !== undefined || entry.radical) && (
-                    <span className="mt-2 block text-xs text-muted-foreground">
-                      {entry.strokeCount !== undefined && `${entry.strokeCount} traços`}
-                      {entry.strokeCount !== undefined && entry.radical && " · "}
-                      {entry.radical && `Radical ${entry.radical}`}
-                    </span>
-                  )}
                   <span className="mt-2 block text-xs text-primary">Ver detalhes</span>
                 </button>
                 <Button
@@ -1012,9 +1005,11 @@ export function HanziCatalog({
                   {selectedBroadHanzi.radicalNumber !== undefined && ` (nº ${selectedBroadHanzi.radicalNumber})`}
                 </div>
               )}
-              {selectedBroadHanzi.strokeCounts && selectedBroadHanzi.strokeCounts.length > 0 && (
+              {selectedBroadHanzi.strokeCounts && selectedBroadHanzi.strokeCounts.length > 0 ? (
                 <div><span className="font-semibold">Traços:</span> {selectedBroadHanzi.strokeCounts.join(", ")}</div>
-              )}
+              ) : selectedBroadHanzi.strokeCount !== undefined ? (
+                <div><span className="font-semibold">Traços:</span> {selectedBroadHanzi.strokeCount}</div>
+              ) : null}
               {selectedBroadHanzi.simplified && selectedBroadHanzi.simplified.length > 0 && (
                 <div><span className="font-semibold">Simplificado:</span> {selectedBroadHanzi.simplified.join(", ")}</div>
               )}
