@@ -49,7 +49,7 @@ export function HanziCatalog({
   const [customCategorySearch, setCustomCategorySearch] = useState<Record<string, string>>({})
   const [categoryToDelete, setCategoryToDelete] = useState<{ id: string; name: string } | null>(null)
   const [broadResults, setBroadResults] = useState<HanziCharacterSearchResult[]>([])
-  const [broadSearchLoading, setBroadSearchLoading] = useState(false)
+  const [broadSearchLoading, setBroadSearchLoading] = useState(true)
   const [broadSearchError, setBroadSearchError] = useState(false)
   const [broadSearchHasMore, setBroadSearchHasMore] = useState(false)
   const broadSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -69,6 +69,7 @@ export function HanziCatalog({
 
   useEffect(() => {
     const controller = new AbortController()
+    void runBroadSearch("")
 
     const initializeCatalog = async () => {
       try {
@@ -144,7 +145,6 @@ export function HanziCatalog({
 
         localStorage.setItem("customHanziCategories", JSON.stringify(savedCategories))
         setCustomCategories(savedCategories)
-        void runBroadSearch("")
       } catch {
         if (!controller.signal.aborted) setBroadSearchError(true)
       }
@@ -525,7 +525,7 @@ export function HanziCatalog({
               disabled={alreadyAdded}
               aria-label={alreadyAdded ? `${card.hanzi} já adicionado aos flashcards` : inCart ? `Remover ${card.hanzi} da seleção` : `Adicionar ${card.hanzi}`}
               onClick={() => inCart ? removeCardFromCart(card.hanzi) : addCardToFlashcards(card)}
-              className="group mt-auto w-full pt-3"
+              className="group mt-auto w-full justify-center"
             >
               {alreadyAdded ? <Check data-icon="inline-start" /> : inCart ? <><Check data-icon="inline-start" className="group-hover:hidden group-focus-visible:hidden" /><X data-icon="inline-start" className="hidden group-hover:inline group-focus-visible:inline" /></> : <Plus data-icon="inline-start" />}
               {alreadyAdded ? "Adicionado" : inCart ? <><span className="group-hover:hidden group-focus-visible:hidden">Adicionado</span><span className="hidden group-hover:inline group-focus-visible:inline">Remover</span></> : "Adicionar"}
@@ -577,7 +577,7 @@ export function HanziCatalog({
                   disabled={alreadyAdded}
                   aria-label={alreadyAdded ? `${entry.character} já adicionado aos flashcards` : inCart ? `Remover ${entry.character} da seleção` : `Adicionar ${entry.character}`}
                   onClick={() => inCart ? removeCardFromCart(entry.character) : addCardToFlashcards(card)}
-                  className="group mt-auto w-full pt-3"
+                  className="group mt-auto w-full justify-center"
                 >
                   {alreadyAdded ? <Check data-icon="inline-start" /> : inCart ? <><Check data-icon="inline-start" className="group-hover:hidden group-focus-visible:hidden" /><X data-icon="inline-start" className="hidden group-hover:inline group-focus-visible:inline" /></> : <Plus data-icon="inline-start" />}
                   {alreadyAdded ? "Adicionado" : inCart ? <><span className="group-hover:hidden group-focus-visible:hidden">Adicionado</span><span className="hidden group-hover:inline group-focus-visible:inline">Remover</span></> : "Adicionar"}
