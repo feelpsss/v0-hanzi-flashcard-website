@@ -586,28 +586,28 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-col gap-4">
-            <section className="flex flex-col gap-4 rounded-lg border border-border p-4" aria-labelledby="selected-flashcards-title">
+            <section className="flex flex-col gap-4 rounded-lg border border-border p-4 lg:h-[calc(100vh-10rem)] lg:min-h-0" aria-labelledby="selected-flashcards-title">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 id="selected-flashcards-title" className="font-semibold">Flashcards adicionados</h3>
                   <p className="text-sm text-muted-foreground">{flashcards.length}{" "}{flashcards.length === 1 ? "hanzi" : "hanzis"} selecionados</p>
                 </div>
                 {flashcards.length > 0 && (
-                  <Button variant="destructive" size="sm" onClick={handleClearAll}>
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    Limpar
+                  <Button variant="destructive" size="icon" onClick={handleClearAll} aria-label="Limpar todos os flashcards">
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 )}
               </div>
 
               {flashcards.length > 0 ? (
-                <div aria-label="Prévia dos flashcards" className="flex max-h-[min(40vh,20rem)] flex-wrap gap-2 overflow-y-auto p-1">
+                <div aria-label="Prévia dos flashcards" className="flex min-h-0 flex-1 flex-wrap content-start gap-2 overflow-y-auto p-1">
                   {flashcards.map((card, index) => (
                     <div
                       key={`${card.hanzi}-${index}`}
-                      className="group relative flex size-12 items-center justify-center rounded border border-border bg-card text-2xl transition-shadow hover:shadow-md"
+                      className={`group relative flex h-12 min-w-12 max-w-24 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-card px-1 text-center leading-none transition-shadow hover:shadow-md ${card.hanzi.length === 1 ? "text-2xl" : "text-lg"}`}
+                      title={card.hanzi}
                     >
-                      {card.hanzi}
+                      <span className="truncate">{card.hanzi}</span>
                       <button
                         type="button"
                         onClick={() => handleDeleteCard(index)}
@@ -620,7 +620,7 @@ export default function HomePage() {
                   ))}
                 </div>
               ) : (
-                <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-center text-muted-foreground">
+                <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-center text-muted-foreground">
                   <FileText className="h-9 w-9 opacity-50" aria-hidden="true" />
                   <p className="text-sm">Nenhum flashcard adicionado ainda</p>
                   <p className="text-xs">Pesquise um caractere para começar</p>
