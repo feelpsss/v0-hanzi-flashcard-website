@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, ChevronDown, ChevronUp, FolderOpen } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
-import { HANZI_CATALOG } from "@/lib/hanzi-data"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
@@ -29,7 +28,6 @@ export default function HomePage() {
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
   const [customCategories, setCustomCategories] = useState<{ id: string; name: string; cards: any[] }[]>([])
-  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([])
   const [studyingErrors, setStudyingErrors] = useState(false)
   const [studyResults, setStudyResults] = useState<any>(null)
   const [showImportModal, setShowImportModal] = useState(false)
@@ -46,16 +44,6 @@ export default function HomePage() {
     const savedCards = localStorage.getItem("hanziFlashcards")
     if (savedCards) {
       setFlashcards(JSON.parse(savedCards))
-    }
-
-    const savedCategoryIds = localStorage.getItem("selectedCustomCategoryIds")
-    if (savedCategoryIds) {
-      try {
-        const parsedIds = JSON.parse(savedCategoryIds)
-        if (Array.isArray(parsedIds)) setSelectedCategoryIds(parsedIds.filter((id) => typeof id === "string"))
-      } catch {
-        setSelectedCategoryIds([])
-      }
     }
 
     const savedCategories = localStorage.getItem("customHanziCategories")
@@ -99,16 +87,6 @@ export default function HomePage() {
     setView("results")
   }
 
-  const toggleStudyCategory = (categoryId: string) => {
-    setSelectedCategoryIds((current) => {
-      const next = current.includes(categoryId)
-        ? current.filter((id) => id !== categoryId)
-        : [...current, categoryId]
-      localStorage.setItem("selectedCustomCategoryIds", JSON.stringify(next))
-      return next
-    })
-  }
-
   const refreshCustomCategories = () => {
     try {
       const saved = localStorage.getItem("customHanziCategories")
@@ -119,25 +97,7 @@ export default function HomePage() {
     }
   }
 
-  const selectedCategoryCards = Array.from(
-    new Map(
-      customCategories
-        .filter((category) => selectedCategoryIds.includes(category.id))
-        .flatMap((category) => category.cards)
-        .map((card) => [card.hanzi, card]),
-    ).values(),
-  )
-
-  const sessionFlashcards = Array.from(
-    new Map([...selectedCategoryCards, ...flashcards].map((card) => [card.hanzi, card])).values(),
-  )
-  const predefinedCategories = Object.entries(HANZI_CATALOG)
-    .filter(([name]) => /^hsk[1-6]$/i.test(name))
-    .map(([name, cards]) => ({
-      id: name,
-      name: `HSK ${name.slice(-1)}`,
-      cards,
-    }))
+  const sessionFlashcards = flashcards
 
   const handleExport = () => {
     const dataStr = JSON.stringify({ flashcards, darkMode }, null, 2)
@@ -493,20 +453,30 @@ export default function HomePage() {
                   <h4 id="predefined-categories-title" className="font-semibold">Escolha uma categoria</h4>
                   <p className="mt-1 text-sm text-muted-foreground">Os caracteres já adicionados serão ignorados.</p>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {[...predefinedCategories, ...customCategories].map((category) => (
-                    <Button
-                      key={category.id}
-                      type="button"
-                      variant="outline"
-                      className="h-auto justify-between py-3"
-                      onClick={() => handleAddFromCatalog(category.cards)}
-                    >
-                      <span>{category.name}</span>
-                      <span className="text-xs text-muted-foreground">{category.cards.length} hanzis</span>
+                {customCategories.length > 0 ? (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {customCategories.map((category) => (
+                      <Button
+                        key={category.id}
+                        type="button"
+                        variant="outline"
+                        className="h-auto justify-between py-3"
+                        onClick={() => handleAddFromCatalog(category.cards)}
+                      >
+                        <span>{category.name}</span>
+                        <span className="text-xs text-muted-foreground">{category.cards.length} hanzis</span>
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-4">
+                    <p className="text-sm text-muted-foreground">Você ainda não criou categorias.</p>
+                    <Button type="button" variant="outline" size="sm" onClick={() => setView("catalog")}>
+                      <Library aria-hidden="true" className="mr-2 h-4 w-4" />
+                      Criar categoria
                     </Button>
-                  ))}
-                </div>
+                  </div>
+                )}
               </section>
             )}
 
@@ -552,57 +522,6 @@ export default function HomePage() {
                   <p className="text-xs">Pesquise um caractere acima para começar</p>
               </div>
             )}
-
-            <section className="space-y-4 border-t border-border pt-5" aria-labelledby="study-categories-title">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h4 id="study-categories-title" className="text-lg font-semibold">Categorias para estudar</h4>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Selecione categorias personalizadas para incluir na sessão.
-                  </p>
-                </div>
-                <span className="text-sm text-muted-foreground">
-                  {selectedCategoryCards.length} {selectedCategoryCards.length === 1 ? "caractere" : "caracteres"} selecionados
-                </span>
-              </div>
-
-              {customCategories.length > 0 ? (
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {customCategories.map((category) => {
-                    const checked = selectedCategoryIds.includes(category.id)
-                    return (
-                      <label
-                        key={category.id}
-                        className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg border p-3 transition-colors ${
-                          checked ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
-                        }`}
-                      >
-                        <span className="flex min-w-0 items-center gap-3">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleStudyCategory(category.id)}
-                            className="h-4 w-4 shrink-0 accent-primary"
-                          />
-                          <span className="truncate font-medium">{category.name}</span>
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {category.cards.length} {category.cards.length === 1 ? "card" : "cards"}
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-4">
-                  <p className="text-sm text-muted-foreground">Você ainda não criou categorias personalizadas.</p>
-                  <Button variant="outline" size="sm" onClick={() => setView("catalog")}>
-                    <Library className="mr-2 h-4 w-4" />
-                    Criar categoria
-                  </Button>
-                </div>
-              )}
-            </section>
 
             <div className="flex gap-2 pt-2 border-t border-border">
               <Button
