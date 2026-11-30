@@ -436,14 +436,8 @@ export default function HomePage() {
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.38fr)] lg:items-start">
           <div className="min-w-0">
             <div className="rounded-lg border border-border p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
-              <h3 className="text-xl font-semibold">Seus Flashcards</h3>
-              {flashcards.length > 0 && (
-                <Button variant="destructive" size="sm" onClick={handleClearAll}>
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  Limpar Tudo
-                </Button>
-              )}
+            <div className="border-b border-border pb-5">
+              <h3 className="text-xl font-semibold">Adicionar flashcards</h3>
             </div>
 
             <section className="flex flex-col gap-4 border-b border-border py-5" aria-labelledby="add-hanzi-title">
@@ -549,78 +543,6 @@ export default function HomePage() {
                   <h4 id="predefined-categories-title" className="font-semibold">Escolha uma categoria</h4>
                   <p className="mt-1 text-sm text-muted-foreground">Os caracteres já adicionados serão ignorados.</p>
                 </div>
-                <div className="rounded-lg border border-border p-3">
-                  {!isCreatingFlashcardCategory ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-medium">Transformar meus flashcards em categoria</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {flashcards.length === 0
-                            ? "Adicione hanzis primeiro para criar uma categoria."
-                            : flashcards.length === 1
-                              ? "Salve o hanzi adicionado como uma categoria reutilizável."
-                              : `Salve os ${flashcards.length} hanzis adicionados como uma categoria reutilizável.`}
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={flashcards.length === 0}
-                        onClick={() => setIsCreatingFlashcardCategory(true)}
-                      >
-                        <FolderPlus aria-hidden="true" className="mr-2 h-4 w-4" />
-                        Criar com meus hanzis
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-3">
-                      <div>
-                        <label htmlFor="flashcard-category-name" className="text-sm font-medium">
-                          Nome da categoria
-                        </label>
-                        <Input
-                          id="flashcard-category-name"
-                          value={flashcardCategoryName}
-                          onChange={(event) => setFlashcardCategoryName(event.target.value)}
-                          placeholder="Ex.: Vocabulário da semana"
-                          className="mt-1.5"
-                        />
-                        {flashcardCategoryName.trim() && customCategories.some(
-                          (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
-                        ) && (
-                          <p className="mt-1.5 text-sm text-destructive" role="alert">
-                            Já existe uma categoria com esse nome.
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setIsCreatingFlashcardCategory(false)
-                            setFlashcardCategoryName("")
-                          }}
-                        >
-                          Cancelar
-                        </Button>
-                        <Button
-                          type="button"
-                          disabled={
-                            !flashcardCategoryName.trim() ||
-                            customCategories.some(
-                              (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
-                            )
-                          }
-                          onClick={handleCreateFlashcardCategory}
-                        >
-                          Salvar categoria
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
                 {customCategories.length > 0 ? (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {customCategories.map((category) => (
@@ -648,12 +570,38 @@ export default function HomePage() {
               </section>
             )}
 
-            {flashcards.length > 0 ? (
-              <div className="py-5">
-                <div
-                  aria-label="Prévia dos flashcards"
-                  className="flex max-h-[min(40vh,20rem)] flex-wrap gap-2 overflow-hidden p-2"
-                >
+          </div>
+
+            <Button
+              onClick={() => setView("catalog")}
+              className="mt-4 h-24 w-full justify-start gap-4 text-left"
+              variant="outline"
+            >
+              <Library className="h-7 w-7 shrink-0" />
+              <span>
+                <span className="block font-semibold">Biblioteca</span>
+                <span className="block text-xs font-normal text-muted-foreground">Explore todos os Hanzis</span>
+              </span>
+            </Button>
+          </div>
+
+          <div className="flex flex-col gap-4">
+            <section className="flex flex-col gap-4 rounded-lg border border-border p-4" aria-labelledby="selected-flashcards-title">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 id="selected-flashcards-title" className="font-semibold">Flashcards adicionados</h3>
+                  <p className="text-sm text-muted-foreground">{flashcards.length}{" "}{flashcards.length === 1 ? "hanzi" : "hanzis"} selecionados</p>
+                </div>
+                {flashcards.length > 0 && (
+                  <Button variant="destructive" size="sm" onClick={handleClearAll}>
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Limpar
+                  </Button>
+                )}
+              </div>
+
+              {flashcards.length > 0 ? (
+                <div aria-label="Prévia dos flashcards" className="flex max-h-[min(40vh,20rem)] flex-wrap gap-2 overflow-y-auto p-1">
                   {flashcards.map((card, index) => (
                     <div
                       key={`${card.hanzi}-${index}`}
@@ -661,11 +609,9 @@ export default function HomePage() {
                     >
                       {card.hanzi}
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleDeleteCard(index)
-                        }}
-                        className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground opacity-100 shadow-md transition-opacity hover:scale-110 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+                        type="button"
+                        onClick={() => handleDeleteCard(index)}
+                        className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground shadow-md transition-transform hover:scale-110 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                         aria-label={`Remover ${card.hanzi}`}
                       >
                         ×
@@ -673,48 +619,78 @@ export default function HomePage() {
                     </div>
                   ))}
                 </div>
-              </div>
-            ) : (
-              <div className="py-12 text-center text-muted-foreground space-y-2">
-                <FileText className="h-12 w-12 mx-auto opacity-50" />
-                <p className="text-sm">Nenhum flashcard adicionado ainda</p>
-                  <p className="text-xs">Pesquise um caractere acima para começar</p>
-              </div>
-            )}
+              ) : (
+                <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-center text-muted-foreground">
+                  <FileText className="h-9 w-9 opacity-50" aria-hidden="true" />
+                  <p className="text-sm">Nenhum flashcard adicionado ainda</p>
+                  <p className="text-xs">Pesquise um caractere para começar</p>
+                </div>
+              )}
 
-            <div className="flex gap-2 pt-2 border-t border-border">
-              <Button
-                onClick={handleExport}
-                disabled={flashcards.length === 0}
-                className="flex-1 flex items-center justify-center gap-2 bg-transparent"
-                variant="outline"
-              >
-                <Download className="h-4 w-4" />
-                Exportar flashcards
-              </Button>
-              <Button
-                onClick={() => document.getElementById("import-input")?.click()}
-                className="flex-1 flex items-center justify-center gap-2"
-                variant="outline"
-              >
-                <Upload className="h-4 w-4" />
-                Importar flashcards
-              </Button>
-              <input id="import-input" type="file" accept=".json" onChange={handleImport} className="hidden" />
-            </div>
-          </div>
-          </div>
+              <div className="rounded-lg border border-border p-3">
+                {!isCreatingFlashcardCategory ? (
+                  <div className="flex flex-col gap-3">
+                    <div>
+                      <p className="text-sm font-medium">Transformar em categoria</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {flashcards.length === 0
+                          ? "Adicione hanzis para criar uma categoria reutilizável."
+                          : `Salve ${flashcards.length === 1 ? "este hanzi" : "estes " + flashcards.length + " hanzis"} como uma categoria reutilizável.`}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={flashcards.length === 0}
+                      onClick={() => setIsCreatingFlashcardCategory(true)}
+                    >
+                      <FolderPlus aria-hidden="true" className="mr-2 h-4 w-4" />
+                      Criar categoria com seleção
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    <div>
+                      <label htmlFor="flashcard-category-name" className="text-sm font-medium">Nome da categoria</label>
+                      <Input
+                        id="flashcard-category-name"
+                        value={flashcardCategoryName}
+                        onChange={(event) => setFlashcardCategoryName(event.target.value)}
+                        placeholder="Ex.: Vocabulário da semana"
+                        className="mt-1.5"
+                      />
+                      {flashcardCategoryName.trim() && customCategories.some(
+                        (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
+                      ) && <p className="mt-1.5 text-sm text-destructive" role="alert">Já existe uma categoria com esse nome.</p>}
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <Button type="button" variant="outline" onClick={() => {
+                        setIsCreatingFlashcardCategory(false)
+                        setFlashcardCategoryName("")
+                      }}>Cancelar</Button>
+                      <Button
+                        type="button"
+                        disabled={!flashcardCategoryName.trim() || customCategories.some(
+                          (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
+                        )}
+                        onClick={handleCreateFlashcardCategory}
+                      >Salvar categoria</Button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-1">
-            <Button
-              onClick={() => setView("catalog")}
-              className="h-32 flex flex-col gap-2 text-lg bg-transparent"
-              variant="outline"
-            >
-              <Library className="h-8 w-8" />
-              <span>Biblioteca</span>
-              <span className="text-xs text-muted-foreground">Explore todos os Hanzis</span>
-            </Button>
+              <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
+                <Button onClick={handleExport} disabled={flashcards.length === 0} variant="outline" className="px-2">
+                  <Download className="mr-2 h-4 w-4" />Exportar
+                </Button>
+                <Button onClick={() => document.getElementById("import-input")?.click()} variant="outline" className="px-2">
+                  <Upload className="mr-2 h-4 w-4" />Importar
+                </Button>
+                <input id="import-input" type="file" accept=".json" onChange={handleImport} className="hidden" />
+              </div>
+            </section>
 
             <section className="flex flex-col gap-3 rounded-lg border border-border p-4" aria-labelledby="study-mode-title">
               <h3 id="study-mode-title" className="text-sm font-medium">Modo de estudo</h3>
