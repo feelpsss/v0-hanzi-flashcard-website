@@ -552,9 +552,6 @@ export function HanziCatalog({
                 <ArrowLeft className="mr-2 size-5" />
                 Voltar
               </Button>
-              <Badge variant="secondary" className="px-3 py-2 text-sm">
-                Carrinho: {selectedCards.length}
-              </Badge>
             </div>
             <Button onClick={handleAddToFlashcards} disabled={selectedCards.length === 0}>
               <Plus data-icon="inline-start" />
