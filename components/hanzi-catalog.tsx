@@ -55,7 +55,7 @@ export function HanziCatalog({
   const broadSearchControllerRef = useRef<AbortController | null>(null)
   const broadSearchRequestRef = useRef(0)
   const activeTabBeforeSearchRef = useRef<string | null>(null)
-  const [selectedBroadHanzi, setSelectedBroadHanzi] = useState<HanziCharacterSearchResult | null>(null)
+  const [selectedBroadHanzi, setSelectedBroadHanzi] = useState<any>(null)
   const [customCategorySearchResults, setCustomCategorySearchResults] = useState<Record<string, HanziCharacterSearchResult[]>>({})
   const [customCategorySearchLoading, setCustomCategorySearchLoading] = useState<Record<string, boolean>>({})
   const [customCategorySearchError, setCustomCategorySearchError] = useState<Record<string, boolean>>({})
@@ -340,23 +340,20 @@ export function HanziCatalog({
     return cardsToCheck.some((card) => card.hanzi === hanzi)
   }
 
-  const toggleCard = (card: any) => {
-    if (isAlreadyAdded(card.hanzi)) {
-      // Prioritize onRemoveFlashcard from updates if it exists, otherwise use onRemoveCard
-      if (onRemoveFlashcard) {
-        onRemoveFlashcard(card.hanzi)
-      } else if (onRemoveCard) {
-        onRemoveCard(card.hanzi)
-      }
-      return
-    }
+  const addCardToFlashcards = (card: any) => {
+    if (isAlreadyAdded(card.hanzi)) return
+    onAddCards([card])
+    setSnackbar({ message: `${card.hanzi} adicionado aos flashcards.`, visible: true })
+    window.setTimeout(() => setSnackbar({ message: "", visible: false }), 3000)
+  }
 
-    const isSelected = selectedCards.some((c) => c.hanzi === card.hanzi)
-    if (isSelected) {
-      setSelectedCards(selectedCards.filter((c) => c.hanzi !== card.hanzi))
-    } else {
-      setSelectedCards([...selectedCards, card])
-    }
+  const openCatalogCardDetails = (card: any) => {
+    setSelectedBroadHanzi({
+      character: card.hanzi,
+      unicode: `U+${card.hanzi.codePointAt(0)?.toString(16).toUpperCase()}`,
+      pinyin: card.pinyin ? card.pinyin.split(",").map((value: string) => value.trim()) : [],
+      meanings: card.meaning ? card.meaning.split(";").map((value: string) => value.trim()) : [],
+    })
   }
 
   const addAllCards = (categoryCards: any[]) => {
@@ -399,50 +396,47 @@ export function HanziCatalog({
   }
 
   const renderCardGrid = (cards: any[]) => (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
       {filterCards(cards).map((card) => {
-        const isSelected = selectedCards.some((c) => c.hanzi === card.hanzi)
         const alreadyAdded = isAlreadyAdded(card.hanzi)
         return (
-          <button
+          <article
             key={card.hanzi}
             draggable
             onDragStart={(event) => handleCardDragStart(event, card)}
             onDragEnd={() => setDragOverCategoryId(null)}
-            onClick={() => toggleCard(card)}
-            className={`
-              group relative p-4 border-2 rounded-lg transition-all hover:shadow-lg
-              ${
-                alreadyAdded
-                  ? "border-green-500 bg-green-500/20 shadow-md hover:border-red-500 hover:bg-red-500/20"
-                  : isSelected
-                    ? "border-primary bg-primary/10 shadow-md"
-                    : "border-border bg-card hover:border-primary/50"
-              }
-            `}
-          >
-            <div
-              className={`absolute top-1 right-1 rounded-full p-1 transition-colors ${
-                alreadyAdded ? "bg-green-500 text-white group-hover:bg-red-500" : "opacity-0"
-              }`}
-            >
-              <Check className="h-3 w-3 group-hover:hidden" />
-              <X className="h-3 w-3 hidden group-hover:block" />
-            </div>
-            <div className="text-4xl mb-2 text-center">{card.hanzi}</div>
-            <div className="text-sm text-muted-foreground text-center">
-              {card.pinyin.trim() || "Leitura não cadastrada"}
-            </div>
-            <div className="text-xs text-muted-foreground text-center mt-1 text-balance">
-              {card.meaning.trim() || "Significado não cadastrado"}
-            </div>
-            {alreadyAdded && (
-              <div className="text-xs text-green-600 dark:text-green-400 group-hover:text-red-600 dark:group-hover:text-red-400 font-semibold text-center mt-2 transition-colors">
-                <span className="group-hover:hidden">Adicionado</span>
-                <span className="hidden group-hover:inline">Clique para remover</span>
-              </div>
+            className={cn(
+              "group rounded-lg border-2 bg-card p-3 transition-shadow hover:shadow-lg",
+              alreadyAdded ? "border-green-500/60" : "border-border hover:border-primary/50",
             )}
-          </button>
+          >
+            <button
+              type="button"
+              onClick={() => openCatalogCardDetails(card)}
+              aria-label={`Ver detalhes de ${card.hanzi}`}
+              className="w-full rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="mb-2 block text-4xl" lang="zh">{card.hanzi}</span>
+              <span className="block text-sm text-muted-foreground">
+                {card.pinyin.trim() || "Leitura não cadastrada"}
+              </span>
+              <span className="mt-1 block text-balance text-xs text-muted-foreground">
+                {card.meaning.trim() || "Significado não cadastrado"}
+              </span>
+              <span className="mt-2 block text-xs text-primary">Ver detalhes</span>
+            </button>
+            <Button
+              type="button"
+              size="sm"
+              variant={alreadyAdded ? "secondary" : "default"}
+              disabled={alreadyAdded}
+              onClick={() => addCardToFlashcards(card)}
+              className="mt-3 w-full"
+            >
+              {alreadyAdded ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+              {alreadyAdded ? "Adicionado" : "Adicionar"}
+            </Button>
+          </article>
         )
       })}
     </div>
@@ -456,32 +450,48 @@ export function HanziCatalog({
     return (
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
-          {broadResults.map((entry) => (
-            <button
-              key={entry.character}
-              draggable
-              onDragStart={(event) => handleCardDragStart(event, entry)}
-              onDragEnd={() => setDragOverCategoryId(null)}
-              onClick={() => setSelectedBroadHanzi(entry)}
-              className="group relative p-4 border-2 rounded-lg transition-all hover:shadow-lg border-border bg-card hover:border-primary/50 cursor-grab active:cursor-grabbing"
-              aria-label={`Arraste ou abra ${entry.character}; leitura: ${entry.pinyin[0] ?? "não cadastrada"}; significado: ${entry.meanings[0] ?? "não cadastrado"}`}
-            >
-              <div className="text-4xl mb-2 text-center">{entry.character}</div>
-              <div className="text-sm text-muted-foreground text-center">
-                {entry.pinyin[0] ?? "Leitura não cadastrada"}
-              </div>
-              <div className="text-xs text-muted-foreground text-center mt-1 text-balance">
-                {entry.meanings[0] ?? "Significado não cadastrado"}
-              </div>
-              {(entry.strokeCount !== undefined || entry.radical) && (
-                <div className="text-xs text-muted-foreground text-center mt-2">
-                  {entry.strokeCount !== undefined && `${entry.strokeCount} traços`}
-                  {entry.strokeCount !== undefined && entry.radical && " · "}
-                  {entry.radical && `Radical ${entry.radical}`}
-                </div>
-              )}
-            </button>
-          ))}
+          {broadResults.map((entry) => {
+            const alreadyAdded = isAlreadyAdded(entry.character)
+            return (
+              <article
+                key={entry.character}
+                draggable
+                onDragStart={(event) => handleCardDragStart(event, entry)}
+                onDragEnd={() => setDragOverCategoryId(null)}
+                className="rounded-lg border-2 border-border bg-card p-3 transition-all hover:border-primary/50 hover:shadow-lg"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedBroadHanzi(entry)}
+                  className="w-full rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={`Ver detalhes de ${entry.character}`}
+                >
+                  <span className="mb-2 block text-4xl" lang="zh">{entry.character}</span>
+                  <span className="block text-sm text-muted-foreground">{entry.pinyin[0] ?? "Leitura não cadastrada"}</span>
+                  <span className="mt-1 block text-balance text-xs text-muted-foreground">{entry.meanings[0] ?? "Significado não cadastrado"}</span>
+                  {(entry.strokeCount !== undefined || entry.radical) && (
+                    <span className="mt-2 block text-xs text-muted-foreground">
+                      {entry.strokeCount !== undefined && `${entry.strokeCount} traços`}
+                      {entry.strokeCount !== undefined && entry.radical && " · "}
+                      {entry.radical && `Radical ${entry.radical}`}
+                    </span>
+                  )}
+                  <span className="mt-2 block text-xs text-primary">Ver detalhes</span>
+                </button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={alreadyAdded ? "secondary" : "default"}
+                  disabled={alreadyAdded}
+                  onClick={() => addCardToFlashcards({ hanzi: entry.character, pinyin: entry.pinyin.join(", "), meaning: entry.meanings.join("; ") })}
+                  className="mt-3 w-full"
+                >
+                  {alreadyAdded ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+                  {alreadyAdded ? "Adicionado" : "Adicionar"}
+                </Button>
+              </article>
+            )
+          })}
         </div>
         {broadSearchLoading && <p className="text-sm text-muted-foreground">Carregando mais resultados...</p>}
         {broadSearchError && <p className="text-sm text-destructive">Não foi possível carregar mais resultados.</p>}
@@ -954,11 +964,11 @@ export function HanziCatalog({
 
       {/* Create custom category modal */}
       {selectedBroadHanzi && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-card border-2 border-border rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl p-6">
-            <div className="flex items-start justify-between gap-4 mb-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSelectedBroadHanzi(null)}>
+          <div role="dialog" aria-modal="true" aria-label={`Detalhes de ${selectedBroadHanzi.character}`} onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border-2 border-border bg-card p-6 shadow-2xl">
+            <div className="mb-6 flex items-start justify-between gap-4">
               <div>
-                <div className="text-6xl mb-2">{selectedBroadHanzi.character}</div>
+                <h2 className="mb-2 text-6xl" lang="zh">{selectedBroadHanzi.character}</h2>
                 <div className="text-sm text-muted-foreground">{selectedBroadHanzi.unicode}</div>
               </div>
               <button
@@ -992,6 +1002,23 @@ export function HanziCatalog({
                 <div><span className="font-semibold">Tradicional:</span> {selectedBroadHanzi.traditional.join(", ")}</div>
               )}
               <HanziStrokeOrder character={selectedBroadHanzi.character} />
+              <Button
+                type="button"
+                className="w-full"
+                disabled={isAlreadyAdded(selectedBroadHanzi.character)}
+                variant={isAlreadyAdded(selectedBroadHanzi.character) ? "secondary" : "default"}
+                onClick={() => {
+                  addCardToFlashcards({
+                    hanzi: selectedBroadHanzi.character,
+                    pinyin: selectedBroadHanzi.pinyin.join(", "),
+                    meaning: selectedBroadHanzi.meanings.join("; "),
+                  })
+                  setSelectedBroadHanzi(null)
+                }}
+              >
+                {isAlreadyAdded(selectedBroadHanzi.character) ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+                {isAlreadyAdded(selectedBroadHanzi.character) ? "Adicionado" : "Adicionar aos flashcards"}
+              </Button>
             </div>
           </div>
         </div>
