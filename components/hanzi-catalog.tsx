@@ -80,11 +80,35 @@ export function HanziCatalog({
       const legacyCards = HANZI_CATALOG.aulas ?? []
       if (legacyCards.length > 0 && !savedCategories.some((category) => category.name === "Básico 1")) {
         savedCategories = [...savedCategories, { id: "cat-basic-one", name: "Básico 1", cards: legacyCards }]
-        localStorage.setItem("customHanziCategories", JSON.stringify(savedCategories))
       }
       localStorage.setItem("basic-one-category-migrated", "true")
     }
 
+    const basicTwoCards = [
+      ...(HANZI_CATALOG.licao3 ?? []),
+      ...(HANZI_CATALOG.licao4 ?? []),
+      ...(HANZI_CATALOG.licao5 ?? []),
+    ]
+    const basicTwoIndex = savedCategories.findIndex(
+      (category) => category.name.trim().toLocaleLowerCase() === "básico 2",
+    )
+    if (basicTwoIndex === -1) {
+      savedCategories = [
+        ...savedCategories,
+        { id: "cat-basic-two", name: "Básico 2", cards: basicTwoCards },
+      ]
+    } else {
+      const basicTwoCategory = savedCategories[basicTwoIndex]
+      const mergedCards = new Map(basicTwoCategory.cards.map((card) => [card.hanzi, card]))
+      basicTwoCards.forEach((card) => {
+        if (!mergedCards.has(card.hanzi)) mergedCards.set(card.hanzi, card)
+      })
+      savedCategories = savedCategories.map((category, index) =>
+        index === basicTwoIndex ? { ...category, cards: Array.from(mergedCards.values()) } : category,
+      )
+    }
+
+    localStorage.setItem("customHanziCategories", JSON.stringify(savedCategories))
     setCustomCategories(savedCategories)
     void runBroadSearch("")
   }, [])
@@ -318,7 +342,7 @@ export function HanziCatalog({
     persistCustomCategories(remaining)
     setCategoryToDelete(null)
     if (activeTab === `custom-${id}`) {
-      setActiveTab("aulas")
+      setActiveTab("all")
     }
   }
 
@@ -593,15 +617,6 @@ export function HanziCatalog({
                     <TabsTrigger value="all" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                       Todos os Hanzis
                     </TabsTrigger>
-                    <TabsTrigger value="licao3" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Lição 3
-                    </TabsTrigger>
-                    <TabsTrigger value="licao4" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Lição 4
-                    </TabsTrigger>
-                    <TabsTrigger value="licao5" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Lição 5
-                    </TabsTrigger>
                     <TabsTrigger value="hsk1" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
                       HSK 1
                     </TabsTrigger>
@@ -736,15 +751,6 @@ export function HanziCatalog({
                   <TabsTrigger value="all" className="w-full justify-start">
                     Todos os Hanzis
                   </TabsTrigger>
-                  <TabsTrigger value="licao3" className="w-full justify-start">
-                    Lição 3
-                  </TabsTrigger>
-                  <TabsTrigger value="licao4" className="w-full justify-start">
-                    Lição 4
-                  </TabsTrigger>
-                  <TabsTrigger value="licao5" className="w-full justify-start">
-                    Lição 5
-                  </TabsTrigger>
                   <TabsTrigger value="hsk1" className="w-full justify-start">
                     HSK 1
                   </TabsTrigger>
@@ -821,14 +827,12 @@ export function HanziCatalog({
                 {renderBroadSearchResults()}
               </TabsContent>
 
-              {Object.entries(HANZI_CATALOG).filter(([category]) => category !== "aulas").map(([category, cards]) => (
+              {Object.entries(HANZI_CATALOG)
+                .filter(([category]) => !["aulas", "licao3", "licao4", "licao5"].includes(category))
+                .map(([category, cards]) => (
                 <TabsContent key={category} value={category} className="space-y-4 mt-0">
                   <div className="flex items-center justify-between">
                     <h2 className="text-2xl font-bold capitalize">
-                      {category === "aulas" && "Básico 1"}
-                      {category === "licao3" && "Lição 3 — 第三课"}
-                      {category === "licao4" && "Lição 4 — 第四课"}
-                      {category === "licao5" && "Lição 5 — 第五课"}
                       {category === "hsk1" && "HSK Nível 1"}
                       {category === "hsk2" && "HSK Nível 2"}
                       {category === "hsk3" && "HSK Nível 3"}
