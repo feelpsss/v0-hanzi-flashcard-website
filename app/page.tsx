@@ -5,7 +5,7 @@ import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen } from "lucide-react"
+import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
@@ -28,6 +28,8 @@ export default function HomePage() {
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
   const [customCategories, setCustomCategories] = useState<{ id: string; name: string; cards: any[] }[]>([])
+  const [isCreatingFlashcardCategory, setIsCreatingFlashcardCategory] = useState(false)
+  const [flashcardCategoryName, setFlashcardCategoryName] = useState("")
   const [studyingErrors, setStudyingErrors] = useState(false)
   const [studyResults, setStudyResults] = useState<any>(null)
   const [showImportModal, setShowImportModal] = useState(false)
@@ -100,6 +102,23 @@ export default function HomePage() {
     } catch {
       setCustomCategories([])
     }
+  }
+
+  const handleCreateFlashcardCategory = () => {
+    const name = flashcardCategoryName.trim()
+    if (!name || flashcards.length === 0) return
+
+    const normalizedName = name.toLocaleLowerCase()
+    if (customCategories.some((category) => category.name.trim().toLocaleLowerCase() === normalizedName)) return
+
+    const updatedCategories = [
+      ...customCategories,
+      { id: `cat-${Date.now()}`, name, cards: flashcards.map((card) => ({ ...card })) },
+    ]
+    localStorage.setItem("customHanziCategories", JSON.stringify(updatedCategories))
+    setCustomCategories(updatedCategories)
+    setFlashcardCategoryName("")
+    setIsCreatingFlashcardCategory(false)
   }
 
   const sessionFlashcards = flashcards
@@ -293,22 +312,45 @@ export default function HomePage() {
   const handleHomeSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
 
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const directions: Record<string, { x: number; y: number }> = {
+      ArrowUp: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+      ArrowLeft: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+    }
+    const direction = directions[event.key]
+
+    if (direction) {
+      const currentOption = document.getElementById(`home-hanzi-search-result-${selectedSearchResultIndex}`)
       const availableIndexes = hanziSearchResults.reduce<number[]>((indexes, result, index) => {
         if (!flashcards.some((card) => card.hanzi === result.character)) indexes.push(index)
         return indexes
       }, [])
-      if (availableIndexes.length === 0) return
+      if (!currentOption || availableIndexes.length === 0) return
 
       event.preventDefault()
-      setSelectedSearchResultIndex((current) => {
-        const currentPosition = availableIndexes.indexOf(current)
-        const direction = event.key === "ArrowDown" ? 1 : -1
-        const nextPosition = currentPosition < 0
-          ? direction === 1 ? 0 : availableIndexes.length - 1
-          : (currentPosition + direction + availableIndexes.length) % availableIndexes.length
-        return availableIndexes[nextPosition]
-      })
+      const currentRect = currentOption.getBoundingClientRect()
+      const currentCenterX = currentRect.left + currentRect.width / 2
+      const currentCenterY = currentRect.top + currentRect.height / 2
+      const nextOption = availableIndexes
+        .filter((index) => index !== selectedSearchResultIndex)
+        .map((index) => {
+          const option = document.getElementById(`home-hanzi-search-result-${index}`)
+          if (!option) return null
+
+          const rect = option.getBoundingClientRect()
+          const deltaX = rect.left + rect.width / 2 - currentCenterX
+          const deltaY = rect.top + rect.height / 2 - currentCenterY
+          const forwardDistance = deltaX * direction.x + deltaY * direction.y
+          if (forwardDistance <= 0) return null
+
+          const perpendicularDistance = Math.abs(deltaX * direction.y - deltaY * direction.x)
+          return { index, score: forwardDistance + perpendicularDistance * 2 }
+        })
+        .filter((option): option is { index: number; score: number } => option !== null)
+        .sort((first, second) => first.score - second.score)[0]
+
+      if (nextOption) setSelectedSearchResultIndex(nextOption.index)
       return
     }
 
@@ -506,6 +548,78 @@ export default function HomePage() {
                 <div>
                   <h4 id="predefined-categories-title" className="font-semibold">Escolha uma categoria</h4>
                   <p className="mt-1 text-sm text-muted-foreground">Os caracteres já adicionados serão ignorados.</p>
+                </div>
+                <div className="rounded-lg border border-border p-3">
+                  {!isCreatingFlashcardCategory ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium">Transformar meus flashcards em categoria</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {flashcards.length === 0
+                            ? "Adicione hanzis primeiro para criar uma categoria."
+                            : flashcards.length === 1
+                              ? "Salve o hanzi adicionado como uma categoria reutilizável."
+                              : `Salve os ${flashcards.length} hanzis adicionados como uma categoria reutilizável.`}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={flashcards.length === 0}
+                        onClick={() => setIsCreatingFlashcardCategory(true)}
+                      >
+                        <FolderPlus aria-hidden="true" className="mr-2 h-4 w-4" />
+                        Criar com meus hanzis
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      <div>
+                        <label htmlFor="flashcard-category-name" className="text-sm font-medium">
+                          Nome da categoria
+                        </label>
+                        <Input
+                          id="flashcard-category-name"
+                          value={flashcardCategoryName}
+                          onChange={(event) => setFlashcardCategoryName(event.target.value)}
+                          placeholder="Ex.: Vocabulário da semana"
+                          className="mt-1.5"
+                        />
+                        {flashcardCategoryName.trim() && customCategories.some(
+                          (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
+                        ) && (
+                          <p className="mt-1.5 text-sm text-destructive" role="alert">
+                            Já existe uma categoria com esse nome.
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setIsCreatingFlashcardCategory(false)
+                            setFlashcardCategoryName("")
+                          }}
+                        >
+                          Cancelar
+                        </Button>
+                        <Button
+                          type="button"
+                          disabled={
+                            !flashcardCategoryName.trim() ||
+                            customCategories.some(
+                              (category) => category.name.trim().toLocaleLowerCase() === flashcardCategoryName.trim().toLocaleLowerCase(),
+                            )
+                          }
+                          onClick={handleCreateFlashcardCategory}
+                        >
+                          Salvar categoria
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 {customCategories.length > 0 ? (
                   <div className="grid gap-2 sm:grid-cols-2">
