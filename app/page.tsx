@@ -39,6 +39,10 @@ export default function HomePage() {
   useEffect(() => {
     const savedDarkMode = localStorage.getItem("darkMode") === "true"
     setDarkMode(savedDarkMode)
+    const savedStudyMode = localStorage.getItem("studyMode")
+    if (savedStudyMode === "reading" || savedStudyMode === "writing") {
+      setStudyMode(savedStudyMode)
+    }
     if (savedDarkMode) {
       document.documentElement.classList.add("dark")
     }
@@ -124,7 +128,7 @@ export default function HomePage() {
   const sessionFlashcards = flashcards
 
   const handleExport = () => {
-    const dataStr = JSON.stringify({ flashcards, darkMode }, null, 2)
+    const dataStr = JSON.stringify({ flashcards, darkMode, studyMode }, null, 2)
     const dataUri = "data:application/json;charset=utf-8," + encodeURIComponent(dataStr)
     const exportFileDefaultName = "hanzi-flashcards.json"
     const linkElement = document.createElement("a")
@@ -164,6 +168,10 @@ export default function HomePage() {
             document.documentElement.classList.remove("dark")
           }
         }
+        if (data.studyMode === "reading" || data.studyMode === "writing") {
+          setStudyMode(data.studyMode)
+          localStorage.setItem("studyMode", data.studyMode)
+        }
       } catch (error) {
         alert("Erro ao importar arquivo")
       }
@@ -182,6 +190,11 @@ export default function HomePage() {
   const cancelImport = () => {
     setPendingImportFile(null)
     setShowImportModal(false)
+  }
+
+  const handleStudyModeChange = (mode: "reading" | "writing") => {
+    setStudyMode(mode)
+    localStorage.setItem("studyMode", mode)
   }
 
   const handleClearAll = () => {
@@ -686,7 +699,7 @@ export default function HomePage() {
                 <div className="inline-flex w-full items-center rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo">
                   <button
                     type="button"
-                    onClick={() => setStudyMode("reading")}
+                    onClick={() => handleStudyModeChange("reading")}
                     className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                     aria-pressed={studyMode === "reading"}
                   >
@@ -694,7 +707,7 @@ export default function HomePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setStudyMode("writing")}
+                    onClick={() => handleStudyModeChange("writing")}
                     className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                     aria-pressed={studyMode === "writing"}
                   >
