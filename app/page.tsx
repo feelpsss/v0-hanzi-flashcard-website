@@ -18,6 +18,7 @@ export default function HomePage() {
   const [flashcards, setFlashcards] = useState<any[]>([])
   const [hanziSearchQuery, setHanziSearchQuery] = useState("")
   const [hanziSearchResults, setHanziSearchResults] = useState<HanziCharacterSearchResult[]>([])
+  const [selectedSearchResultIndex, setSelectedSearchResultIndex] = useState(-1)
   const [isSearchingHanzi, setIsSearchingHanzi] = useState(false)
   const [hasSearchedHanzi, setHasSearchedHanzi] = useState(false)
   const [hanziSearchError, setHanziSearchError] = useState("")
@@ -64,6 +65,11 @@ export default function HomePage() {
     if (homeSearchTimerRef.current) clearTimeout(homeSearchTimerRef.current)
     homeSearchControllerRef.current?.abort()
   }, [])
+
+  useEffect(() => {
+    if (selectedSearchResultIndex < 0) return
+    document.getElementById(`home-hanzi-search-result-${selectedSearchResultIndex}`)?.scrollIntoView({ block: "nearest" })
+  }, [selectedSearchResultIndex])
 
   const toggleDarkMode = () => {
     const newDarkMode = !darkMode
@@ -217,8 +223,15 @@ export default function HomePage() {
       if (!response.ok) throw new Error("Não foi possível pesquisar agora.")
       const data = await response.json()
       if (requestId !== homeSearchRequestRef.current) return
-      const results = Array.isArray(data.results) ? data.results : []
+      const results: HanziCharacterSearchResult[] = Array.isArray(data.results) ? data.results : []
       setHanziSearchResults((current) => append ? [...current, ...results] : results)
+      setSelectedSearchResultIndex((current) => {
+        if (append && current >= 0) return current
+        const firstAvailableIndex = results.findIndex((result) =>
+          !flashcards.some((card) => card.hanzi === result.character),
+        )
+        return firstAvailableIndex < 0 ? -1 : (append ? offset : 0) + firstAvailableIndex
+      })
       setHasMoreHanziSearchResults(Boolean(data.hasMore))
       setHasSearchedHanzi(true)
     } catch {
@@ -242,6 +255,7 @@ export default function HomePage() {
     homeSearchRequestRef.current += 1
     setHanziSearchError("")
     setHanziSearchResults([])
+    setSelectedSearchResultIndex(-1)
     setHasMoreHanziSearchResults(false)
     setHasSearchedHanzi(false)
 
@@ -274,6 +288,38 @@ export default function HomePage() {
         meaning: result.meanings?.join("; ") ?? "",
       },
     ])
+  }
+
+  const handleHomeSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const availableIndexes = hanziSearchResults.reduce<number[]>((indexes, result, index) => {
+        if (!flashcards.some((card) => card.hanzi === result.character)) indexes.push(index)
+        return indexes
+      }, [])
+      if (availableIndexes.length === 0) return
+
+      event.preventDefault()
+      setSelectedSearchResultIndex((current) => {
+        const currentPosition = availableIndexes.indexOf(current)
+        const direction = event.key === "ArrowDown" ? 1 : -1
+        const nextPosition = currentPosition < 0
+          ? direction === 1 ? 0 : availableIndexes.length - 1
+          : (currentPosition + direction + availableIndexes.length) % availableIndexes.length
+        return availableIndexes[nextPosition]
+      })
+      return
+    }
+
+    if (event.key === "Enter") {
+      const selectedResult = hanziSearchResults[selectedSearchResultIndex]
+      if (!selectedResult || flashcards.some((card) => card.hanzi === selectedResult.character)) return
+
+      event.preventDefault()
+      handleAddSearchResult(selectedResult)
+      handleHanziSearchChange("")
+    }
   }
 
   if (view === "study" && studyMode !== null) {
@@ -385,8 +431,14 @@ export default function HomePage() {
                 <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="home-hanzi-search"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={hanziSearchResults.length > 0}
+                  aria-controls={hanziSearchResults.length > 0 ? "home-hanzi-search-results" : undefined}
+                  aria-activedescendant={selectedSearchResultIndex >= 0 ? `home-hanzi-search-result-${selectedSearchResultIndex}` : undefined}
                   value={hanziSearchQuery}
                   onChange={(event) => handleHanziSearchChange(event.target.value)}
+                  onKeyDown={handleHomeSearchKeyDown}
                   placeholder="Ex.: 水, shuǐ ou água"
                   className="pl-9"
                 />
@@ -402,27 +454,38 @@ export default function HomePage() {
                   <p className="text-sm text-muted-foreground">Nenhum Hanzi encontrado para essa busca.</p>
                 )}
                 {hanziSearchResults.length > 0 && (
-                  <ul className="grid max-h-96 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                    {hanziSearchResults.map((result) => {
+                  <ul
+                    id="home-hanzi-search-results"
+                    role="listbox"
+                    aria-label="Resultados da pesquisa de Hanzi"
+                    className="grid max-h-96 gap-2 overflow-y-auto pr-1 sm:grid-cols-2"
+                  >
+                    {hanziSearchResults.map((result, index) => {
                       const alreadyAdded = flashcards.some((card) => card.hanzi === result.character)
+                      const isSelected = selectedSearchResultIndex === index
                       return (
-                        <li key={result.character} className="flex min-w-0 items-center justify-between gap-3 rounded-md border border-border p-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span lang="zh" className="text-3xl leading-none">{result.character}</span>
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-medium">{result.pinyin?.join(", ") || "Pinyin indisponível"}</span>
-                              <span className="block truncate text-xs text-muted-foreground">{result.meanings?.join("; ") || "Significado indisponível"}</span>
-                            </span>
-                          </div>
+                        <li key={result.character} role="presentation" className="min-w-0">
                           <Button
+                            id={`home-hanzi-search-result-${index}`}
                             type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            tabIndex={-1}
                             variant={alreadyAdded ? "secondary" : "outline"}
-                            size="sm"
                             disabled={alreadyAdded}
                             onClick={() => handleAddSearchResult(result)}
-                            aria-label={alreadyAdded ? `${result.character} já está nos flashcards` : `Adicionar ${result.character} aos flashcards`}
+                            className={`h-auto w-full justify-between gap-3 p-3 text-left ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
                           >
-                            {alreadyAdded ? "Adicionado" : <><Plus aria-hidden="true" className="mr-1 h-4 w-4" />Adicionar</>}
+                            <span className="flex min-w-0 items-center gap-3">
+                              <span lang="zh" className="text-3xl leading-none">{result.character}</span>
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-medium">{result.pinyin?.join(", ") || "Pinyin indisponível"}</span>
+                                <span className="block truncate text-xs text-muted-foreground">{result.meanings?.join("; ") || "Significado indisponível"}</span>
+                              </span>
+                            </span>
+                            <span className="flex shrink-0 items-center text-xs">
+                              {alreadyAdded ? "Adicionado" : <><Plus aria-hidden="true" className="mr-1 h-4 w-4" />Adicionar</>}
+                            </span>
                           </Button>
                         </li>
                       )
