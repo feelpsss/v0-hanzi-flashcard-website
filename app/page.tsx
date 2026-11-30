@@ -658,24 +658,26 @@ export default function HomePage() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 sm:grid-cols-3">
+              <div className="flex flex-col gap-2 border-t border-border pt-3">
                 {!isCreatingFlashcardCategory && (
                   <Button
                     type="button"
                     variant="outline"
                     disabled={flashcards.length === 0}
                     onClick={() => setIsCreatingFlashcardCategory(true)}
-                    className="px-2"
+                    className="w-full justify-center"
                   >
                     <FolderPlus aria-hidden="true" className="mr-2 h-4 w-4" />Transformar em categoria
                   </Button>
                 )}
-                <Button onClick={handleExport} disabled={flashcards.length === 0} variant="outline" className="px-2">
-                  <Download className="mr-2 h-4 w-4" />Exportar
-                </Button>
-                <Button onClick={() => document.getElementById("import-input")?.click()} variant="outline" className="px-2">
-                  <Upload className="mr-2 h-4 w-4" />Importar
-                </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button onClick={handleExport} disabled={flashcards.length === 0} variant="outline" className="px-2">
+                    <Download className="mr-2 h-4 w-4" />Exportar
+                  </Button>
+                  <Button onClick={() => document.getElementById("import-input")?.click()} variant="outline" className="px-2">
+                    <Upload className="mr-2 h-4 w-4" />Importar
+                  </Button>
+                </div>
                 <input id="import-input" type="file" accept=".json" onChange={handleImport} className="hidden" />
               </div>
 
