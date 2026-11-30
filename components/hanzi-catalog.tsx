@@ -537,15 +537,6 @@ export function HanziCatalog({
               Criar flashcards
             </Button>
           </div>
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por hanzi, pinyin ou significado..."
-              value={searchTerm}
-              onChange={(event) => handleLibrarySearchChange(event.target.value)}
-              className="pl-10"
-            />
-          </div>
           <section aria-label="Flashcards no carrinho" className="mt-3 rounded-lg border bg-card p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Seu carrinho</h2>
@@ -808,6 +799,20 @@ export function HanziCatalog({
                 </TabsList>
 
               </div>
+            </div>
+
+            <div className="relative">
+              <label htmlFor="hanzi-catalog-search" className="sr-only">
+                Pesquisar por hanzi, pinyin ou significado
+              </label>
+              <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+              <Input
+                id="hanzi-catalog-search"
+                placeholder="Buscar por hanzi, pinyin ou significado..."
+                value={searchTerm}
+                onChange={(event) => handleLibrarySearchChange(event.target.value)}
+                className="pl-10"
+              />
             </div>
 
             {/* Hanzis Grid - Right side */}
