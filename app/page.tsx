@@ -5,8 +5,9 @@ import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle } from "lucide-react"
+import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, ChevronDown, ChevronUp, FolderOpen } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
+import { HANZI_CATALOG } from "@/lib/hanzi-data"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
@@ -22,6 +23,8 @@ export default function HomePage() {
   const [hasSearchedHanzi, setHasSearchedHanzi] = useState(false)
   const [hanziSearchError, setHanziSearchError] = useState("")
   const [hasMoreHanziSearchResults, setHasMoreHanziSearchResults] = useState(false)
+  const [addSource, setAddSource] = useState<"library" | "category" | null>(null)
+  const [showAllFlashcards, setShowAllFlashcards] = useState(false)
   const homeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
@@ -128,6 +131,13 @@ export default function HomePage() {
   const sessionFlashcards = Array.from(
     new Map([...selectedCategoryCards, ...flashcards].map((card) => [card.hanzi, card])).values(),
   )
+  const predefinedCategories = Object.entries(HANZI_CATALOG)
+    .filter(([name]) => /^hsk[1-6]$/i.test(name))
+    .map(([name, cards]) => ({
+      id: name,
+      name: `HSK ${name.slice(-1)}`,
+      cards,
+    }))
 
   const handleExport = () => {
     const dataStr = JSON.stringify({ flashcards, darkMode }, null, 2)
@@ -386,27 +396,37 @@ export default function HomePage() {
             </div>
 
 
-          <div className="border border-border rounded-lg p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-lg border border-border p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
               <h3 className="text-xl font-semibold">Seus Flashcards</h3>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => setView("catalog")}>
-                  <Library aria-hidden="true" className="mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Adicionar da biblioteca</span>
-                  <span className="sm:hidden">Biblioteca</span>
+              {flashcards.length > 0 && (
+                <Button variant="destructive" size="sm" onClick={handleClearAll}>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Limpar Tudo
                 </Button>
-                {flashcards.length > 0 && (
-                  <Button variant="destructive" size="sm" onClick={handleClearAll}>
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    Limpar Tudo
-                  </Button>
-                )}
-              </div>
+              )}
             </div>
 
-            <section className="flex flex-col gap-3 border-b border-border pb-5" aria-labelledby="hanzi-search-title">
+            <section className="flex flex-col gap-4 border-b border-border py-5" aria-labelledby="add-hanzi-title">
               <div>
-                <h4 id="hanzi-search-title" className="font-semibold">Adicionar Hanzi rapidamente</h4>
+                <h4 id="add-hanzi-title" className="font-semibold">De onde deseja adicionar hanzis?</h4>
+                <p className="mt-1 text-sm text-muted-foreground">Escolha a biblioteca para pesquisar ou uma categoria pronta.</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Origem dos hanzis">
+                <Button type="button" variant={addSource === "library" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("library")}>
+                  <Search aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
+                  <span><span className="block">Da biblioteca</span><span className="block text-xs font-normal opacity-80">Pesquise caractere, pinyin ou significado</span></span>
+                </Button>
+                <Button type="button" variant={addSource === "category" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("category")}>
+                  <FolderOpen aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
+                  <span><span className="block">De uma categoria</span><span className="block text-xs font-normal opacity-80">Adicione um conjunto de hanzis de uma vez</span></span>
+                </Button>
+              </div>
+            </section>
+
+            {addSource === "library" && <section className="flex flex-col gap-3 border-b border-border py-5" aria-labelledby="hanzi-search-title">
+              <div>
+                <h4 id="hanzi-search-title" className="font-semibold">Pesquisar na biblioteca</h4>
                 <p className="mt-1 text-sm text-muted-foreground">Pesquise por caractere, pinyin ou significado enquanto digita.</p>
               </div>
               <div className="relative">
@@ -465,12 +485,35 @@ export default function HomePage() {
                   </Button>
                 )}
               </div>
-            </section>
+            </section>}
+
+            {addSource === "category" && (
+              <section className="flex flex-col gap-3 border-b border-border py-5" aria-labelledby="predefined-categories-title">
+                <div>
+                  <h4 id="predefined-categories-title" className="font-semibold">Escolha uma categoria</h4>
+                  <p className="mt-1 text-sm text-muted-foreground">Os caracteres já adicionados serão ignorados.</p>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {[...predefinedCategories, ...customCategories].map((category) => (
+                    <Button
+                      key={category.id}
+                      type="button"
+                      variant="outline"
+                      className="h-auto justify-between py-3"
+                      onClick={() => handleAddFromCatalog(category.cards)}
+                    >
+                      <span>{category.name}</span>
+                      <span className="text-xs text-muted-foreground">{category.cards.length} hanzis</span>
+                    </Button>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {flashcards.length > 0 ? (
-              <div className="space-y-4">
+              <div className="space-y-4 py-5">
                 <div className="flex flex-wrap gap-2">
-                  {flashcards.slice(0, 20).map((card, index) => (
+                  {flashcards.slice(0, showAllFlashcards ? undefined : 20).map((card, index) => (
                     <div
                       key={index}
                       className="group relative w-12 h-12 border border-border rounded flex items-center justify-center text-2xl bg-card hover:shadow-md transition-shadow"
@@ -488,12 +531,19 @@ export default function HomePage() {
                       </button>
                     </div>
                   ))}
-                  {flashcards.length > 20 && (
-                    <div className="w-12 h-12 border border-border rounded flex items-center justify-center text-sm text-muted-foreground bg-card">
-                      +{flashcards.length - 20}
-                    </div>
-                  )}
                 </div>
+                {flashcards.length > 20 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowAllFlashcards((current) => !current)}
+                    aria-expanded={showAllFlashcards}
+                  >
+                    {showAllFlashcards ? <ChevronUp aria-hidden="true" className="mr-2 h-4 w-4" /> : <ChevronDown aria-hidden="true" className="mr-2 h-4 w-4" />}
+                    {showAllFlashcards ? "Mostrar menos" : `Ver todos os ${flashcards.length} hanzis`}
+                  </Button>
+                )}
               </div>
             ) : (
               <div className="py-12 text-center text-muted-foreground space-y-2">
