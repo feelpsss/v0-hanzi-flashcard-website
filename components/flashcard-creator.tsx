@@ -1,10 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ArrowLeft, Plus, Trash2, RotateCw } from "lucide-react"
-import { PINYIN_TO_HANZI } from "@/lib/hanzi-data"
 
 interface FlashcardCreatorProps {
   flashcards: any[]
@@ -21,34 +20,35 @@ export function FlashcardCreator({ flashcards, onSave, onBack, onClearAll, onSta
   const [suggestions, setSuggestions] = useState<Array<{ hanzi: string; meaning: string; pinyin: string }>>([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
+  const suggestionRequestRef = useRef(0)
 
-  const handleHanziInput = (value: string) => {
+  const handleHanziInput = async (value: string) => {
     setNewCard({ ...newCard, hanzi: value })
+    const requestId = ++suggestionRequestRef.current
 
-    // Check if input is romanized (pinyin)
-    const isPinyin = /^[a-zA-Z]+$/.test(value)
-
-    if (isPinyin && value.length > 0) {
-      const normalizedPinyin = value.toLowerCase()
-      const matches = PINYIN_TO_HANZI[normalizedPinyin] || []
-
-      // Also check for partial matches
-      const partialMatches = Object.entries(PINYIN_TO_HANZI)
-        .filter(([key]) => key.startsWith(normalizedPinyin) && key !== normalizedPinyin)
-        .flatMap(([_, values]) => values)
-        .slice(0, 5)
-
-      const allSuggestions = [...matches, ...partialMatches].slice(0, 8)
-
-      if (allSuggestions.length > 0) {
-        setSuggestions(allSuggestions)
-        setShowSuggestions(true)
-        setSelectedSuggestionIndex(0)
-      } else {
-        setShowSuggestions(false)
-      }
-    } else {
+    if (!/^[a-zA-Z]+$/.test(value)) {
       setShowSuggestions(false)
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/hanzi/search?q=${encodeURIComponent(value)}&limit=8`)
+      if (!response.ok) throw new Error("Suggestion request failed")
+      const payload = (await response.json()) as {
+        results: { character: string; pinyin: string[]; meanings: string[] }[]
+      }
+      if (requestId !== suggestionRequestRef.current) return
+
+      const nextSuggestions = payload.results.map((result) => ({
+        hanzi: result.character,
+        pinyin: result.pinyin.join(", "),
+        meaning: result.meanings.join("; "),
+      }))
+      setSuggestions(nextSuggestions)
+      setShowSuggestions(nextSuggestions.length > 0)
+      setSelectedSuggestionIndex(0)
+    } catch {
+      if (requestId === suggestionRequestRef.current) setShowSuggestions(false)
     }
   }
 

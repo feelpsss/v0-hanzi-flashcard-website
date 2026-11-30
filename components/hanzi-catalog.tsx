@@ -11,7 +11,7 @@ import { ArrowLeft, Search, Plus, Check, X, FolderPlus, Trash2, ListFilter } fro
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Toaster } from "@/components/ui/sonner"
-import { HANZI_CATALOG } from "@/lib/hanzi-data"
+import { HANZI_CATALOG_REFERENCES } from "@/lib/hanzi-data"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
@@ -34,6 +34,7 @@ export function HanziCatalog({
   onRemoveFlashcard,
 }: HanziCatalogProps) {
   const [selectedCards, setSelectedCards] = useState<any[]>([])
+  const [hanziCatalog, setHanziCatalog] = useState<Record<string, any[]>>({})
   const [searchTerm, setSearchTerm] = useState("")
   const [activeTab, setActiveTab] = useState("all")
   const [selectedHSKs, setSelectedHSKs] = useState<string[]>([])
@@ -67,52 +68,90 @@ export function HanziCatalog({
   const [dragOverCart, setDragOverCart] = useState(false)
 
   useEffect(() => {
-    let savedCategories: { id: string; name: string; cards: any[] }[] = []
-    const saved = localStorage.getItem("customHanziCategories")
-    if (saved) {
+    const controller = new AbortController()
+
+    const initializeCatalog = async () => {
       try {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed)) savedCategories = parsed
+        const characters = [...new Set(Object.values(HANZI_CATALOG_REFERENCES).flat())]
+        const response = await fetch("/api/hanzi/search", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ characters }),
+          signal: controller.signal,
+        })
+        if (!response.ok) throw new Error("Catalog request failed")
+        const payload = (await response.json()) as { characters: { character: string; pinyin: string[]; meanings: string[] }[] }
+        if (controller.signal.aborted) return
+
+        const cardsByCharacter = new Map(payload.characters.map((entry) => [entry.character, {
+          hanzi: entry.character,
+          pinyin: entry.pinyin.join(", "),
+          meaning: entry.meanings.join("; "),
+        }]))
+        const catalog = Object.fromEntries(
+          Object.entries(HANZI_CATALOG_REFERENCES).map(([category, refs]) => [
+            category,
+            refs.flatMap((character) => {
+              const card = cardsByCharacter.get(character)
+              return card ? [card] : []
+            }),
+          ]),
+        )
+        setHanziCatalog(catalog)
+
+        let savedCategories: { id: string; name: string; cards: any[] }[] = []
+        const saved = localStorage.getItem("customHanziCategories")
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved)
+            if (Array.isArray(parsed)) savedCategories = parsed
+          } catch {
+            // ignore corrupted data
+          }
+        }
+
+        if (localStorage.getItem("basic-one-category-migrated") !== "true") {
+          const legacyCards = catalog.aulas ?? []
+          if (legacyCards.length > 0 && !savedCategories.some((category) => category.name === "Básico 1")) {
+            savedCategories = [...savedCategories, { id: "cat-basic-one", name: "Básico 1", cards: legacyCards }]
+          }
+          localStorage.setItem("basic-one-category-migrated", "true")
+        }
+
+        const basicTwoCards = [
+          ...(catalog.licao3 ?? []),
+          ...(catalog.licao4 ?? []),
+          ...(catalog.licao5 ?? []),
+        ]
+        const basicTwoIndex = savedCategories.findIndex(
+          (category) => category.name.trim().toLocaleLowerCase() === "básico 2",
+        )
+        if (basicTwoIndex === -1) {
+          savedCategories = [
+            ...savedCategories,
+            { id: "cat-basic-two", name: "Básico 2", cards: basicTwoCards },
+          ]
+        } else {
+          const basicTwoCategory = savedCategories[basicTwoIndex]
+          const mergedCards = new Map(basicTwoCategory.cards.map((card) => [card.hanzi, card]))
+          basicTwoCards.forEach((card) => {
+            if (!mergedCards.has(card.hanzi)) mergedCards.set(card.hanzi, card)
+          })
+          savedCategories = savedCategories.map((category, index) =>
+            index === basicTwoIndex ? { ...category, cards: Array.from(mergedCards.values()) } : category,
+          )
+        }
+
+        localStorage.setItem("customHanziCategories", JSON.stringify(savedCategories))
+        setCustomCategories(savedCategories)
+        void runBroadSearch("")
       } catch {
-        // ignore corrupted data
+        if (!controller.signal.aborted) setBroadSearchError(true)
       }
     }
 
-    if (localStorage.getItem("basic-one-category-migrated") !== "true") {
-      const legacyCards = HANZI_CATALOG.aulas ?? []
-      if (legacyCards.length > 0 && !savedCategories.some((category) => category.name === "Básico 1")) {
-        savedCategories = [...savedCategories, { id: "cat-basic-one", name: "Básico 1", cards: legacyCards }]
-      }
-      localStorage.setItem("basic-one-category-migrated", "true")
-    }
-
-    const basicTwoCards = [
-      ...(HANZI_CATALOG.licao3 ?? []),
-      ...(HANZI_CATALOG.licao4 ?? []),
-      ...(HANZI_CATALOG.licao5 ?? []),
-    ]
-    const basicTwoIndex = savedCategories.findIndex(
-      (category) => category.name.trim().toLocaleLowerCase() === "básico 2",
-    )
-    if (basicTwoIndex === -1) {
-      savedCategories = [
-        ...savedCategories,
-        { id: "cat-basic-two", name: "Básico 2", cards: basicTwoCards },
-      ]
-    } else {
-      const basicTwoCategory = savedCategories[basicTwoIndex]
-      const mergedCards = new Map(basicTwoCategory.cards.map((card) => [card.hanzi, card]))
-      basicTwoCards.forEach((card) => {
-        if (!mergedCards.has(card.hanzi)) mergedCards.set(card.hanzi, card)
-      })
-      savedCategories = savedCategories.map((category, index) =>
-        index === basicTwoIndex ? { ...category, cards: Array.from(mergedCards.values()) } : category,
-      )
-    }
-
-    localStorage.setItem("customHanziCategories", JSON.stringify(savedCategories))
-    setCustomCategories(savedCategories)
-    void runBroadSearch("")
+    void initializeCatalog()
+    return () => controller.abort()
   }, [])
 
   useEffect(() => () => {
@@ -304,13 +343,13 @@ export function HanziCatalog({
   // Unique list of every character in the built-in catalog, used to pick cards for a custom category
   const allCatalogCards = useMemo(() => {
     const map = new Map<string, any>()
-    Object.values(HANZI_CATALOG)
+    Object.values(hanziCatalog)
       .flat()
       .forEach((card) => {
         if (!map.has(card.hanzi)) map.set(card.hanzi, card)
       })
     return Array.from(map.values())
-  }, [])
+  }, [hanziCatalog])
 
   const openCategoryModal = () => {
     setNewCategoryName("")
@@ -409,7 +448,7 @@ export function HanziCatalog({
   }
 
   const addAllFromCategory = (category: string) => {
-    addAllCards(HANZI_CATALOG[category as keyof typeof HANZI_CATALOG])
+    addAllCards(hanziCatalog[category as keyof typeof hanziCatalog])
   }
 
   // Renamed from handleAddCards to handleAddToFlashcards based on updates
@@ -428,12 +467,12 @@ export function HanziCatalog({
     const levels = selectedHSKs.length > 0 ? selectedHSKs : ["hsk1", "hsk2", "hsk3", "hsk4", "hsk5", "hsk6"]
     const uniqueCards = new Map<string, any>()
     levels.forEach((level) => {
-      ;(HANZI_CATALOG[level as keyof typeof HANZI_CATALOG] ?? []).forEach((card) => {
+      ;(hanziCatalog[level as keyof typeof hanziCatalog] ?? []).forEach((card) => {
         if (!uniqueCards.has(card.hanzi)) uniqueCards.set(card.hanzi, card)
       })
     })
     return Array.from(uniqueCards.values())
-  }, [selectedHSKs])
+  }, [hanziCatalog, selectedHSKs])
 
   const filterCards = (cards: any[]) => {
     if (!searchTerm) return cards
@@ -822,7 +861,7 @@ export function HanziCatalog({
                 {renderBroadSearchResults()}
               </TabsContent>
 
-              {Object.entries(HANZI_CATALOG)
+              {Object.entries(hanziCatalog)
                 .filter(([category]) => !["aulas", "licao3", "licao4", "licao5"].includes(category))
                 .map(([category, cards]) => (
                 <TabsContent key={category} value={category} className="space-y-4 mt-0">
