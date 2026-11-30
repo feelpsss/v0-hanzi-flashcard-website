@@ -36,7 +36,6 @@ export function HanziCatalog({
     message: "",
     visible: false,
   })
-  const [showSnackbar, setShowSnackbar] = useState(false) // From updates
 
   const [customCategories, setCustomCategories] = useState<
     { id: string; name: string; cards: any[] }[]
@@ -342,9 +341,13 @@ export function HanziCatalog({
 
   const addCardToFlashcards = (card: any) => {
     if (isAlreadyAdded(card.hanzi)) return
-    onAddCards([card])
-    setSnackbar({ message: `${card.hanzi} adicionado aos flashcards.`, visible: true })
+    setSelectedCards((current) => current.some((item) => item.hanzi === card.hanzi) ? current : [...current, card])
+    setSnackbar({ message: `${card.hanzi} adicionado ao carrinho.`, visible: true })
     window.setTimeout(() => setSnackbar({ message: "", visible: false }), 3000)
+  }
+
+  const removeCardFromCart = (hanzi: string) => {
+    setSelectedCards((current) => current.filter((card) => card.hanzi !== hanzi))
   }
 
   const openCatalogCardDetails = (card: any) => {
@@ -357,10 +360,11 @@ export function HanziCatalog({
   }
 
   const addAllCards = (categoryCards: any[]) => {
-    const newCards = categoryCards.filter(
-      (card) => !selectedCards.some((c) => c.hanzi === card.hanzi) && !isAlreadyAdded(card.hanzi),
-    )
-    setSelectedCards([...selectedCards, ...newCards])
+    setSelectedCards((current) => {
+      const inCart = new Set(current.map((card) => card.hanzi))
+      const newCards = categoryCards.filter((card) => !inCart.has(card.hanzi) && !isAlreadyAdded(card.hanzi))
+      return [...current, ...newCards]
+    })
   }
 
   const addAllFromCategory = (category: string) => {
@@ -375,12 +379,10 @@ export function HanziCatalog({
         message: `${selectedCards.length} flashcard${selectedCards.length > 1 ? "s" : ""} adicionado${selectedCards.length > 1 ? "s" : ""} com sucesso!`,
         visible: true,
       })
-      setShowSnackbar(true) // From updates
       setSelectedCards([])
       // Hide snackbar after 3 seconds
       setTimeout(() => {
         setSnackbar({ message: "", visible: false })
-        setShowSnackbar(false) // From updates
       }, 3000)
     }
   }
@@ -399,6 +401,7 @@ export function HanziCatalog({
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
       {filterCards(cards).map((card) => {
         const alreadyAdded = isAlreadyAdded(card.hanzi)
+        const inCart = selectedCards.some((item) => item.hanzi === card.hanzi)
         return (
           <article
             key={card.hanzi}
@@ -414,7 +417,7 @@ export function HanziCatalog({
               type="button"
               onClick={() => openCatalogCardDetails(card)}
               aria-label={`Ver detalhes de ${card.hanzi}`}
-              className="w-full rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-full scroll-mt-64 rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="mb-2 block text-4xl" lang="zh">{card.hanzi}</span>
               <span className="block text-sm text-muted-foreground">
@@ -428,13 +431,13 @@ export function HanziCatalog({
             <Button
               type="button"
               size="sm"
-              variant={alreadyAdded ? "secondary" : "default"}
+              variant={alreadyAdded || inCart ? "secondary" : "default"}
               disabled={alreadyAdded}
-              onClick={() => addCardToFlashcards(card)}
+              onClick={() => inCart ? removeCardFromCart(card.hanzi) : addCardToFlashcards(card)}
               className="mt-3 w-full"
             >
-              {alreadyAdded ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-              {alreadyAdded ? "Adicionado" : "Adicionar"}
+              {alreadyAdded || inCart ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+              {alreadyAdded ? "Adicionado" : inCart ? "No carrinho · Remover" : "Adicionar"}
             </Button>
           </article>
         )
@@ -452,6 +455,8 @@ export function HanziCatalog({
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4">
           {broadResults.map((entry) => {
             const alreadyAdded = isAlreadyAdded(entry.character)
+            const inCart = selectedCards.some((item) => item.hanzi === entry.character)
+            const card = { hanzi: entry.character, pinyin: entry.pinyin.join(", "), meaning: entry.meanings.join("; ") }
             return (
               <article
                 key={entry.character}
@@ -463,7 +468,7 @@ export function HanziCatalog({
                 <button
                   type="button"
                   onClick={() => setSelectedBroadHanzi(entry)}
-                  className="w-full rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full scroll-mt-64 rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={`Ver detalhes de ${entry.character}`}
                 >
                   <span className="mb-2 block text-4xl" lang="zh">{entry.character}</span>
@@ -481,13 +486,13 @@ export function HanziCatalog({
                 <Button
                   type="button"
                   size="sm"
-                  variant={alreadyAdded ? "secondary" : "default"}
+                  variant={alreadyAdded || inCart ? "secondary" : "default"}
                   disabled={alreadyAdded}
-                  onClick={() => addCardToFlashcards({ hanzi: entry.character, pinyin: entry.pinyin.join(", "), meaning: entry.meanings.join("; ") })}
+                  onClick={() => inCart ? removeCardFromCart(entry.character) : addCardToFlashcards(card)}
                   className="mt-3 w-full"
                 >
-                  {alreadyAdded ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-                  {alreadyAdded ? "Adicionado" : "Adicionar"}
+                  {alreadyAdded || inCart ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+                  {alreadyAdded ? "Adicionado" : inCart ? "No carrinho · Remover" : "Adicionar"}
                 </Button>
               </article>
             )
@@ -515,32 +520,25 @@ export function HanziCatalog({
           </div>
         </div>
       )}
-      {showSnackbar && (
-        <div className="fixed top-4 right-4 z-50 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg animate-in fade-in slide-in-from-top-2 duration-300">
-          {selectedCards.length} hanzi{selectedCards.length !== 1 ? "s" : ""} adicionado
-          {selectedCards.length !== 1 ? "s" : ""} aos flashcards!
-        </div>
-      )}
-
       <header className="sticky top-0 bg-background z-10">
         <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between mb-4">
-            <Button variant="ghost" onClick={onClose}>
-              {" "}
-              {/* Changed from onBack to onClose based on updates */}
-              <ArrowLeft className="h-5 w-5 mr-2" />
-              Voltar
-            </Button>
-            <Badge variant="secondary" className="text-lg px-4 py-2">
-              {selectedCards.length} selecionados
-            </Badge>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Button variant="ghost" onClick={onClose}>
+                <ArrowLeft className="mr-2 size-5" />
+                Voltar
+              </Button>
+              <Badge variant="secondary" className="px-3 py-2 text-sm">
+                Carrinho: {selectedCards.length}
+              </Badge>
+            </div>
             <Button onClick={handleAddToFlashcards} disabled={selectedCards.length === 0}>
-              <Plus className="h-5 w-5 mr-2" />
-              Adicionar
+              <Plus data-icon="inline-start" />
+              Criar flashcards
             </Button>
           </div>
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               placeholder="Buscar por hanzi, pinyin ou significado..."
               value={searchTerm}
@@ -548,6 +546,32 @@ export function HanziCatalog({
               className="pl-10"
             />
           </div>
+          <section aria-label="Flashcards no carrinho" className="mt-3 rounded-lg border bg-card p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">Seu carrinho</h2>
+              <span className="text-xs text-muted-foreground">{selectedCards.length} selecionados</span>
+            </div>
+            {selectedCards.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Adicione hanzis aqui para revisar sua seleção antes de criar os flashcards.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-2">
+                {selectedCards.map((card) => (
+                  <li key={card.hanzi} className="flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-sm">
+                    <span lang="zh" className="text-lg">{card.hanzi}</span>
+                    <span className="max-w-28 truncate text-muted-foreground">{card.meaning}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeCardFromCart(card.hanzi)}
+                      aria-label={`Remover ${card.hanzi} do carrinho`}
+                      className="rounded-full p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
       </header>
 
@@ -949,19 +973,6 @@ export function HanziCatalog({
         </Tabs>
       </main>
 
-      {/* Floating action button for mobile - Added from updates */}
-      <div className="lg:hidden fixed bottom-6 right-6 z-50">
-        <Button
-          size="lg"
-          onClick={handleAddToFlashcards}
-          disabled={selectedCards.length === 0}
-          className="h-14 px-6 rounded-full shadow-lg disabled:opacity-50"
-        >
-          <Plus className="h-5 w-5 mr-2" />
-          Adicionar ({selectedCards.length})
-        </Button>
-      </div>
-
       {/* Create custom category modal */}
       {selectedBroadHanzi && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSelectedBroadHanzi(null)}>
@@ -1006,18 +1017,22 @@ export function HanziCatalog({
                 type="button"
                 className="w-full"
                 disabled={isAlreadyAdded(selectedBroadHanzi.character)}
-                variant={isAlreadyAdded(selectedBroadHanzi.character) ? "secondary" : "default"}
+                variant={isAlreadyAdded(selectedBroadHanzi.character) || selectedCards.some((card) => card.hanzi === selectedBroadHanzi.character) ? "secondary" : "default"}
                 onClick={() => {
-                  addCardToFlashcards({
-                    hanzi: selectedBroadHanzi.character,
-                    pinyin: selectedBroadHanzi.pinyin.join(", "),
-                    meaning: selectedBroadHanzi.meanings.join("; "),
-                  })
-                  setSelectedBroadHanzi(null)
+                  const inCart = selectedCards.some((card) => card.hanzi === selectedBroadHanzi.character)
+                  if (inCart) {
+                    removeCardFromCart(selectedBroadHanzi.character)
+                  } else {
+                    addCardToFlashcards({
+                      hanzi: selectedBroadHanzi.character,
+                      pinyin: selectedBroadHanzi.pinyin.join(", "),
+                      meaning: selectedBroadHanzi.meanings.join("; "),
+                    })
+                  }
                 }}
               >
-                {isAlreadyAdded(selectedBroadHanzi.character) ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-                {isAlreadyAdded(selectedBroadHanzi.character) ? "Adicionado" : "Adicionar aos flashcards"}
+                {isAlreadyAdded(selectedBroadHanzi.character) || selectedCards.some((card) => card.hanzi === selectedBroadHanzi.character) ? <Check data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+                {isAlreadyAdded(selectedBroadHanzi.character) ? "Adicionado" : selectedCards.some((card) => card.hanzi === selectedBroadHanzi.character) ? "No carrinho · Remover" : "Adicionar ao carrinho"}
               </Button>
             </div>
           </div>
