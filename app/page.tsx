@@ -690,39 +690,39 @@ export default function HomePage() {
                 </Button>
                 <input id="import-input" type="file" accept=".json" onChange={handleImport} className="hidden" />
               </div>
-            </section>
 
-            <section className="flex flex-col gap-3 rounded-lg border border-border p-4" aria-labelledby="study-mode-title">
-              <h3 id="study-mode-title" className="text-sm font-medium">Modo de estudo</h3>
-              <div className="inline-flex w-full items-center rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo">
-                <button
-                  type="button"
-                  onClick={() => setStudyMode("reading")}
-                  className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                  aria-pressed={studyMode === "reading"}
+              <div className="flex flex-col gap-3 border-t border-border pt-4" aria-labelledby="study-mode-title">
+                <h3 id="study-mode-title" className="text-sm font-medium">Modo de estudo</h3>
+                <div className="inline-flex w-full items-center rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo">
+                  <button
+                    type="button"
+                    onClick={() => setStudyMode("reading")}
+                    className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                    aria-pressed={studyMode === "reading"}
+                  >
+                    Leitura
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStudyMode("writing")}
+                    className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                    aria-pressed={studyMode === "writing"}
+                  >
+                    Escrita
+                  </button>
+                </div>
+                <Button
+                  onClick={() => setView("study")}
+                  disabled={sessionFlashcards.length === 0 || studyMode === null}
+                  className="h-20 flex flex-col gap-1 text-lg"
                 >
-                  Leitura
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStudyMode("writing")}
-                  className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                  aria-pressed={studyMode === "writing"}
-                >
-                  Escrita
-                </button>
+                  <Play className="h-6 w-6" />
+                  <span>Estudar</span>
+                  <span className="text-xs">
+                    {sessionFlashcards.length} {sessionFlashcards.length === 1 ? "card" : "cards"}
+                  </span>
+                </Button>
               </div>
-              <Button
-                onClick={() => setView("study")}
-                disabled={sessionFlashcards.length === 0 || studyMode === null}
-                className="h-28 flex flex-col gap-2 text-lg"
-              >
-                <Play className="h-8 w-8" />
-                <span>Estudar</span>
-                <span className="text-xs">
-                  {sessionFlashcards.length} {sessionFlashcards.length === 1 ? "card" : "cards"}
-                </span>
-              </Button>
             </section>
           </div>
         </div>
