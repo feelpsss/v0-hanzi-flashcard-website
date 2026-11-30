@@ -13,7 +13,7 @@ import { HanziCatalog } from "@/components/hanzi-catalog"
 
 export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
-  const [studyMode, setStudyMode] = useState<"reading" | "writing">("reading")
+  const [studyMode, setStudyMode] = useState<"reading" | "writing" | null>(null)
   const [view, setView] = useState<"home" | "study" | "results" | "catalog">("home")
   const [flashcards, setFlashcards] = useState<any[]>([])
   const [hanziSearchQuery, setHanziSearchQuery] = useState("")
@@ -35,11 +35,7 @@ export default function HomePage() {
 
   useEffect(() => {
     const savedDarkMode = localStorage.getItem("darkMode") === "true"
-    const savedStudyMode = localStorage.getItem("studyMode")
     setDarkMode(savedDarkMode)
-    if (savedStudyMode === "writing" || savedStudyMode === "reading") {
-      setStudyMode(savedStudyMode)
-    }
     if (savedDarkMode) {
       document.documentElement.classList.add("dark")
     }
@@ -134,7 +130,7 @@ export default function HomePage() {
   )
 
   const handleExport = () => {
-    const dataStr = JSON.stringify({ flashcards, darkMode, studyMode }, null, 2)
+    const dataStr = JSON.stringify({ flashcards, darkMode }, null, 2)
     const dataUri = "data:application/json;charset=utf-8," + encodeURIComponent(dataStr)
     const exportFileDefaultName = "hanzi-flashcards.json"
     const linkElement = document.createElement("a")
@@ -164,10 +160,6 @@ export default function HomePage() {
         if (data.flashcards) {
           setFlashcards(data.flashcards)
           localStorage.setItem("hanziFlashcards", JSON.stringify(data.flashcards))
-        }
-        if (data.studyMode === "writing" || data.studyMode === "reading") {
-          setStudyMode(data.studyMode)
-          localStorage.setItem("studyMode", data.studyMode)
         }
         if (data.darkMode !== undefined) {
           setDarkMode(data.darkMode)
@@ -315,7 +307,7 @@ export default function HomePage() {
     ])
   }
 
-  if (view === "study") {
+  if (view === "study" && studyMode !== null) {
     const cardsToStudy = studyingErrors && studyResults?.incorrect?.length > 0 ? studyResults.incorrect : sessionFlashcards
 
     return (
@@ -376,30 +368,6 @@ export default function HomePage() {
             <h1 className="text-2xl font-bold">Hanzi Flashcards</h1>
           </div>
           <div className="flex items-center gap-3">
-            <div className="inline-flex items-center rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo">
-              <button
-                type="button"
-                onClick={() => {
-                  setStudyMode("reading")
-                  localStorage.setItem("studyMode", "reading")
-                }}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
-                aria-pressed={studyMode === "reading"}
-              >
-                Leitura
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStudyMode("writing")
-                  localStorage.setItem("studyMode", "writing")
-                }}
-                className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}
-                aria-pressed={studyMode === "writing"}
-              >
-                Escrita
-              </button>
-            </div>
             <Button variant="ghost" size="icon" onClick={toggleDarkMode} aria-label="Alternar modo escuro">
               {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
             </Button>
@@ -620,17 +588,38 @@ export default function HomePage() {
               <span className="text-xs text-muted-foreground">Explore todos os Hanzis</span>
             </Button>
 
-            <Button
-              onClick={() => setView("study")}
-              disabled={sessionFlashcards.length === 0}
-              className="h-32 flex flex-col gap-2 text-lg"
-            >
-              <Play className="h-8 w-8" />
-              <span>Estudar</span>
-              <span className="text-xs">
-                {sessionFlashcards.length} {sessionFlashcards.length === 1 ? "card" : "cards"}
-              </span>
-            </Button>
+            <section className="flex flex-col gap-3 rounded-lg border border-border p-4" aria-labelledby="study-mode-title">
+              <h3 id="study-mode-title" className="text-sm font-medium">Modo de estudo</h3>
+              <div className="inline-flex w-full items-center rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo">
+                <button
+                  type="button"
+                  onClick={() => setStudyMode("reading")}
+                  className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  aria-pressed={studyMode === "reading"}
+                >
+                  Leitura
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStudyMode("writing")}
+                  className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  aria-pressed={studyMode === "writing"}
+                >
+                  Escrita
+                </button>
+              </div>
+              <Button
+                onClick={() => setView("study")}
+                disabled={sessionFlashcards.length === 0 || studyMode === null}
+                className="h-28 flex flex-col gap-2 text-lg"
+              >
+                <Play className="h-8 w-8" />
+                <span>Estudar</span>
+                <span className="text-xs">
+                  {sessionFlashcards.length} {sessionFlashcards.length === 1 ? "card" : "cards"}
+                </span>
+              </Button>
+            </section>
           </div>
         </div>
       </main>
