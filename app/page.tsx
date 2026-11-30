@@ -346,16 +346,8 @@ export default function HomePage() {
 
       <main className="container mx-auto px-4 py-12">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.38fr)] lg:items-start">
-          <div className="min-w-0 space-y-8">
-            <div className="text-center space-y-4 lg:text-left">
-            <h2 className="text-4xl font-bold text-balance">Domine os Caracteres Chineses</h2>
-            <p className="text-lg text-muted-foreground text-pretty">
-              Aprenda Hanzi de forma eficiente com flashcards interativos. Pesquise e adicione caracteres direto à sua coleção.
-            </p>
-            </div>
-
-
-          <div className="rounded-lg border border-border p-6">
+          <div className="min-w-0">
+            <div className="rounded-lg border border-border p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
               <h3 className="text-xl font-semibold">Seus Flashcards</h3>
               {flashcards.length > 0 && (
