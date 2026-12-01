@@ -588,7 +588,7 @@ export function HanziCatalog({
               aria-label={`Ver detalhes de ${card.hanzi}. Segure Shift e clique para selecionar`}
               className="flex min-h-0 w-full flex-1 flex-col items-center justify-center scroll-mt-64 rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="mb-2 block text-4xl" lang="zh">{card.hanzi}</span>
+              <span className="hanzi-display mb-2 block text-4xl" lang="zh">{card.hanzi}</span>
               <span className="block text-sm text-muted-foreground">
                 {card.pinyin.trim() || "Leitura não cadastrada"}
               </span>
@@ -643,7 +643,7 @@ export function HanziCatalog({
                   className="flex min-h-0 w-full flex-1 flex-col items-center justify-center scroll-mt-64 rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={`Ver detalhes de ${entry.character}`}
                 >
-                  <span className="mb-2 block text-4xl" lang="zh">{entry.character}</span>
+                  <span className="hanzi-display mb-2 block text-4xl" lang="zh">{entry.character}</span>
                   <span className="block text-sm text-muted-foreground">{entry.pinyin[0] ?? "Leitura não cadastrada"}</span>
               <span className="mt-2 block text-xs text-primary">Ver detalhes</span>
 
@@ -1126,7 +1126,7 @@ export function HanziCatalog({
                                   )}
                                 >
                                   <div className="flex min-w-0 items-center gap-3">
-                                    <span className="text-2xl" lang="zh">{entry.character}</span>
+                                    <span className="hanzi-display text-2xl" lang="zh">{entry.character}</span>
                                     <span className="min-w-0">
                                       <span className="block text-sm font-medium">
                                         {entry.pinyin[0] ?? "Leitura não cadastrada"}
@@ -1211,7 +1211,7 @@ export function HanziCatalog({
                     title={`${card.hanzi} · ${card.pinyin || "Leitura não cadastrada"} · ${card.meaning || "Significado não cadastrado"}`}
                     className="group relative flex size-12 shrink-0 items-center justify-center rounded-md border border-border bg-background text-2xl"
                   >
-                    <span lang="zh">{card.hanzi}</span>
+                    <span className="hanzi-display" lang="zh">{card.hanzi}</span>
                     <button
                       type="button"
                       onClick={() => removeCardFromCart(card.hanzi)}
@@ -1264,7 +1264,7 @@ export function HanziCatalog({
           <div role="dialog" aria-modal="true" aria-label={`Detalhes de ${selectedBroadHanzi.character}`} onClick={(event) => event.stopPropagation()} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border-2 border-border bg-card p-6 shadow-2xl">
             <div className="mb-6 flex items-start justify-between gap-4">
               <div>
-                <h2 className="mb-2 text-6xl" lang="zh">{selectedBroadHanzi.character}</h2>
+                <h2 className="hanzi-display mb-2 text-6xl" lang="zh">{selectedBroadHanzi.character}</h2>
                 <div className="text-sm text-muted-foreground">{selectedBroadHanzi.unicode}</div>
               </div>
               <button
