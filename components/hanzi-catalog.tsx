@@ -610,7 +610,7 @@ export function HanziCatalog({
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6">
+      <main className="container mx-auto px-4 py-6 pb-28 lg:pb-6">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
           <section className="min-w-0">
         <Tabs
@@ -1071,6 +1071,18 @@ export function HanziCatalog({
           </aside>
         </div>
       </main>
+
+      <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-3 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-3">
+          <p aria-live="polite" className="min-w-0 flex-1 text-sm font-medium">
+            {selectedCards.length} {selectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
+          </p>
+          <Button type="button" onClick={handleAddToFlashcards} disabled={selectedCards.length === 0} className="shrink-0">
+            <Check data-icon="inline-start" />
+            Confirmar
+          </Button>
+        </div>
+      </footer>
 
       {/* Create custom category modal */}
       {selectedBroadHanzi && (
