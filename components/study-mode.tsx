@@ -245,18 +245,17 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
                       >
                         <div className="text-center">
                           {studyMode === "reading" ? (
-                            <div className="text-8xl mb-8" style={{ fontFamily: "serif" }}>
+                            <div className="hanzi-display mb-8 text-8xl">
                               {currentCard.hanzi}
                             </div>
                           ) : (
-                            <div className="text-center space-y-4 mb-8">
-                              <div className="text-3xl font-semibold text-foreground">{currentCard.meaning}</div>
-                              {currentCard.pinyin && <div className="text-xl text-primary">{currentCard.pinyin}</div>}
+                            <div className="mb-8 text-center">
+                              {currentCard.pinyin && <div className="text-3xl font-semibold text-primary">{currentCard.pinyin}</div>}
                             </div>
                           )}
                           <div className="text-sm text-muted-foreground flex items-center justify-center gap-2">
                             <RotateCw className="h-4 w-4" />
-                            Pressione <kbd className="px-2 py-1 bg-muted rounded">Espaço</kbd> ou toque para revelar {studyMode === "writing" ? "o Hanzi." : "o pinyin e o significado."}
+                            Pressione <kbd className="px-2 py-1 bg-muted rounded">Espaço</kbd> ou toque para revelar {studyMode === "writing" ? "o Hanzi." : "o pinyin."}
                           </div>
                         </div>
                       </div>
@@ -272,7 +271,7 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
                         <div className="text-center space-y-4">
                           {studyMode === "writing" ? (
                             <>
-                              <div className="text-7xl mb-4" style={{ fontFamily: "serif" }}>
+                              <div className="hanzi-display mb-4 text-7xl">
                                 {currentCard.hanzi}
                               </div>
                               {currentCard.pinyin && (
@@ -281,13 +280,12 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
                             </>
                           ) : (
                             <>
-                              <div className="text-6xl mb-4" style={{ fontFamily: "serif" }}>
+                              <div className="hanzi-display mb-4 text-6xl">
                                 {currentCard.hanzi}
                               </div>
                               {currentCard.pinyin && (
                                 <div className="text-2xl text-primary font-semibold">{currentCard.pinyin}</div>
                               )}
-                              <div className="text-xl text-muted-foreground">{currentCard.meaning}</div>
                             </>
                           )}
                         </div>
@@ -297,7 +295,7 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
 
                   {!isActive && (
                     <div className="w-full h-full flex items-center justify-center" style={{ minHeight: "400px" }}>
-                      <div className="text-6xl opacity-50" style={{ fontFamily: "serif" }}>
+                      <div className="hanzi-display text-6xl opacity-50">
                         {card.hanzi}
                       </div>
                     </div>
