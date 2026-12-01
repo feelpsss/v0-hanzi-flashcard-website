@@ -34,6 +34,7 @@ export function HanziCatalog({
   onRemoveFlashcard,
 }: HanziCatalogProps) {
   const [selectedCards, setSelectedCards] = useState<any[]>([])
+  const [shiftSelectedCards, setShiftSelectedCards] = useState<any[]>([])
   const [hanziCatalog, setHanziCatalog] = useState<Record<string, any[]>>({})
   const [searchTerm, setSearchTerm] = useState("")
   const [activeTab, setActiveTab] = useState("all")
@@ -110,6 +111,27 @@ export function HanziCatalog({
             // ignore corrupted data
           }
         }
+
+        const knownCards = new Map<string, any>()
+        Object.values(catalog).flat().forEach((card: any) => {
+          if (!knownCards.has(card.hanzi)) knownCards.set(card.hanzi, card)
+        })
+        savedCategories = savedCategories.map((category) => {
+          const normalizedCards = new Map<string, any>()
+          category.cards.forEach((card: any) => {
+            if (typeof card?.hanzi !== "string") return
+            card.hanzi.split("").filter((character: string) => /\p{Script=Han}/u.test(character)).forEach((character: string) => {
+              if (!normalizedCards.has(character)) {
+                normalizedCards.set(character, knownCards.get(character) ?? {
+                  hanzi: character,
+                  pinyin: card.hanzi === character ? card.pinyin ?? "" : "",
+                  meaning: card.hanzi === character ? card.meaning ?? "" : "",
+                })
+              }
+            })
+          })
+          return { ...category, cards: Array.from(normalizedCards.values()) }
+        })
 
         if (localStorage.getItem("basic-one-category-migrated") !== "true") {
           const legacyCards = catalog.aulas ?? []
@@ -433,9 +455,15 @@ export function HanziCatalog({
 
   const toggleCardSelection = (card: any) => {
     if (isAlreadyAdded(card.hanzi)) return
-    setSelectedCards((current) => current.some((item) => item.hanzi === card.hanzi)
+    setShiftSelectedCards((current) => current.some((item) => item.hanzi === card.hanzi)
       ? current.filter((item) => item.hanzi !== card.hanzi)
       : [...current, card])
+  }
+
+  const addShiftSelectionToList = () => {
+    if (shiftSelectedCards.length === 0) return
+    addAllCards(shiftSelectedCards)
+    setShiftSelectedCards([])
   }
 
   const openCatalogCardDetails = (card: any) => {
@@ -519,6 +547,7 @@ export function HanziCatalog({
       {filterCards(cards).map((card) => {
         const alreadyAdded = isAlreadyAdded(card.hanzi)
         const inCart = selectedCards.some((item) => item.hanzi === card.hanzi)
+        const isShiftSelected = shiftSelectedCards.some((item) => item.hanzi === card.hanzi)
         return (
           <article
             key={card.hanzi}
@@ -532,6 +561,7 @@ export function HanziCatalog({
               "group flex h-44 flex-col rounded-lg border-2 bg-card p-3 transition-shadow hover:shadow-lg",
               alreadyAdded ? "border-green-500/60" : "border-border hover:border-primary/50",
               inCart && "border-primary ring-1 ring-primary/30",
+              isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30",
             )}
           >
             <button
@@ -576,6 +606,7 @@ export function HanziCatalog({
           {broadResults.map((entry) => {
             const alreadyAdded = isAlreadyAdded(entry.character)
             const inCart = selectedCards.some((item) => item.hanzi === entry.character)
+            const isShiftSelected = shiftSelectedCards.some((item) => item.hanzi === entry.character)
             const card = { hanzi: entry.character, pinyin: entry.pinyin.join(", "), meaning: entry.meanings.join("; ") }
             return (
               <article
@@ -586,7 +617,7 @@ export function HanziCatalog({
                   setDragOverCategoryId(null)
                   setDragOverCart(false)
                 }}
-                className={cn("flex h-44 flex-col rounded-lg border-2 border-border bg-card p-3 transition-all hover:border-primary/50 hover:shadow-lg", inCart && "border-primary ring-1 ring-primary/30")}
+                className={cn("flex h-44 flex-col rounded-lg border-2 border-border bg-card p-3 transition-all hover:border-primary/50 hover:shadow-lg", inCart && "border-primary ring-1 ring-primary/30", isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30")}
               >
                 <button
                   type="button"
@@ -1085,13 +1116,13 @@ export function HanziCatalog({
         </div>
       </main>
 
-      {selectedCards.length > 1 && (
+      {shiftSelectedCards.length > 0 && (
         <div className="fixed inset-x-0 bottom-5 z-50 hidden justify-center px-4 lg:flex">
           <div className="flex w-full max-w-xl items-center justify-between gap-6 rounded-2xl border bg-background/95 px-5 py-3 shadow-xl backdrop-blur supports-[backdrop-filter]:bg-background/85">
             <p aria-live="polite" className="text-sm font-medium">
-              {selectedCards.length} hanzis selecionados
+              {shiftSelectedCards.length} {shiftSelectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
             </p>
-            <Button type="button" onClick={handleAddToFlashcards}>
+            <Button type="button" onClick={addShiftSelectionToList}>
               <Plus data-icon="inline-start" />
               Adicionar à lista
             </Button>
@@ -1102,11 +1133,11 @@ export function HanziCatalog({
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-3 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex w-full max-w-7xl items-center gap-3">
           <p aria-live="polite" className="min-w-0 flex-1 text-sm font-medium">
-            {selectedCards.length} {selectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
+            {shiftSelectedCards.length} {shiftSelectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
           </p>
-          <Button type="button" onClick={handleAddToFlashcards} disabled={selectedCards.length === 0} className="shrink-0">
-            <Check data-icon="inline-start" />
-            Confirmar
+          <Button type="button" onClick={addShiftSelectionToList} disabled={shiftSelectedCards.length === 0} className="shrink-0">
+            <Plus data-icon="inline-start" />
+            Adicionar à lista
           </Button>
         </div>
       </footer>
