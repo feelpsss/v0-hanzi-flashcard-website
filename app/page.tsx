@@ -490,7 +490,7 @@ export default function HomePage() {
               <h3 className="text-xl font-semibold">Adicionar flashcards</h3>
             </div>
 
-            <section className="flex flex-col gap-4 border-b border-border py-5" aria-label="Origem dos hanzis">
+            <section className="flex flex-col gap-4 py-5" aria-label="Origem dos hanzis">
               <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Origem dos hanzis">
                 <Button type="button" variant={addSource === "library" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("library")}>
                   <Search aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
