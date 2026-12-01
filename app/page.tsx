@@ -10,6 +10,7 @@ import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
+import { MobileHomeActions } from "@/components/mobile-home-actions"
 
 export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
@@ -325,6 +326,9 @@ export default function HomePage() {
   const handleHomeSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
 
+    const resultIdPrefix = event.currentTarget.dataset.searchSurface === "mobile"
+      ? "mobile-home-hanzi-search-result"
+      : "home-hanzi-search-result"
     const directions: Record<string, { x: number; y: number }> = {
       ArrowUp: { x: 0, y: -1 },
       ArrowDown: { x: 0, y: 1 },
@@ -334,7 +338,7 @@ export default function HomePage() {
     const direction = directions[event.key]
 
     if (direction) {
-      const currentOption = document.getElementById(`home-hanzi-search-result-${selectedSearchResultIndex}`)
+      const currentOption = document.getElementById(`${resultIdPrefix}-${selectedSearchResultIndex}`)
       const availableIndexes = hanziSearchResults.reduce<number[]>((indexes, result, index) => {
         if (!flashcards.some((card) => card.hanzi === result.character)) indexes.push(index)
         return indexes
@@ -348,7 +352,7 @@ export default function HomePage() {
       const nextOption = availableIndexes
         .filter((index) => index !== selectedSearchResultIndex)
         .map((index) => {
-          const option = document.getElementById(`home-hanzi-search-result-${index}`)
+          const option = document.getElementById(`${resultIdPrefix}-${index}`)
           if (!option) return null
 
           const rect = option.getBoundingClientRect()
@@ -445,7 +449,40 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-12">
+      <main className="container mx-auto px-4 pb-72 pt-8 md:py-12">
+        <MobileHomeActions
+          flashcards={flashcards}
+          customCategories={customCategories}
+          studyMode={studyMode}
+          searchQuery={hanziSearchQuery}
+          searchResults={hanziSearchResults}
+          selectedResultIndex={selectedSearchResultIndex}
+          isSearching={isSearchingHanzi}
+          hasSearched={hasSearchedHanzi}
+          searchError={hanziSearchError}
+          hasMoreResults={hasMoreHanziSearchResults}
+          isCreatingCategory={isCreatingFlashcardCategory}
+          categoryName={flashcardCategoryName}
+          onStudyModeChange={handleStudyModeChange}
+          onStudy={() => setView("study")}
+          onOpenCatalog={() => setView("catalog")}
+          onAddCategory={handleAddFromCatalog}
+          onDeleteCard={handleDeleteCard}
+          onExport={handleExport}
+          onImport={() => document.getElementById("import-input")?.click()}
+          onCreateCategory={handleCreateFlashcardCategory}
+          onToggleCategoryForm={() => setIsCreatingFlashcardCategory(true)}
+          onCancelCategory={() => {
+            setIsCreatingFlashcardCategory(false)
+            setFlashcardCategoryName("")
+          }}
+          onCategoryNameChange={setFlashcardCategoryName}
+          onSearchChange={handleHanziSearchChange}
+          onSearchKeyDown={handleHomeSearchKeyDown}
+          onAddSearchResult={handleAddSearchResult}
+          onLoadMoreResults={loadMoreHanziSearchResults}
+        />
+        <div className="hidden md:block">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.38fr)] lg:items-start">
           <div className="min-w-0">
             <div className="rounded-lg border border-border p-6">
@@ -480,6 +517,7 @@ export default function HomePage() {
                 <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="home-hanzi-search"
+                  data-search-surface="desktop"
                   role="combobox"
                   aria-autocomplete="list"
                   aria-expanded={hanziSearchResults.length > 0}
@@ -691,7 +729,6 @@ export default function HomePage() {
                     <Upload className="mr-2 h-4 w-4" />Importar
                   </Button>
                 </div>
-                <input id="import-input" type="file" accept=".json" onChange={handleImport} className="hidden" />
               </div>
 
               <div className="flex flex-col gap-3 border-t border-border pt-4" aria-labelledby="study-mode-title">
@@ -729,7 +766,9 @@ export default function HomePage() {
             </section>
           </div>
         </div>
+        </div>
       </main>
+      <input id="import-input" type="file" accept=".json" onChange={handleImport} className="hidden" />
 
       {showImportModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
