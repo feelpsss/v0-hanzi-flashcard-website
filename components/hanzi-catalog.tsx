@@ -8,7 +8,7 @@ import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import { Badge } from "@/components/ui/badge"
 import { HanziStrokeOrder } from "@/components/hanzi-stroke-order"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ArrowLeft, Search, Plus, Check, X, FolderPlus, Trash2, ListFilter } from "lucide-react"
+import { ArrowLeft, ChevronDown, Search, Plus, Check, X, FolderPlus, Trash2, ListFilter } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -44,6 +44,7 @@ export function HanziCatalog({
   const [primaryView, setPrimaryView] = useState<"library" | "categories">("library")
   const [selectedHSKs, setSelectedHSKs] = useState<string[]>([])
   const [selectedCategoryFilters, setSelectedCategoryFilters] = useState<string[]>([])
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false)
 
   const [customCategories, setCustomCategories] = useState<
     { id: string; name: string; cards: any[] }[]
@@ -690,26 +691,38 @@ export function HanziCatalog({
       <main className="container mx-auto px-4 py-6 pb-28 lg:pb-6">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
           <section className="min-w-0">
-            <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Seções da biblioteca">
+            <div className="mb-4 grid grid-cols-2 rounded-lg border border-border bg-muted p-1 md:mb-5 md:flex md:w-fit md:gap-2 md:border-0 md:bg-transparent md:p-0" role="group" aria-label="Seções da biblioteca">
               <Button
                 type="button"
                 aria-pressed={primaryView === "library"}
-                variant={primaryView === "library" ? "default" : "outline"}
+                variant="ghost"
                 onClick={() => {
                   setPrimaryView("library")
                   setActiveTab("all")
                 }}
+                className={cn(
+                  "h-10 w-full rounded-md px-2 text-sm md:w-auto md:px-4",
+                  primaryView === "library"
+                    ? "bg-background text-foreground shadow-sm hover:bg-background md:bg-primary md:text-primary-foreground md:hover:bg-primary/90"
+                    : "text-muted-foreground hover:bg-transparent hover:text-foreground md:border md:border-border md:bg-background md:text-foreground md:hover:bg-muted",
+                )}
               >
                 Biblioteca completa
               </Button>
               <Button
                 type="button"
                 aria-pressed={primaryView === "categories"}
-                variant={primaryView === "categories" ? "default" : "outline"}
+                variant="ghost"
                 onClick={() => {
                   setPrimaryView("categories")
                   setActiveTab("")
                 }}
+                className={cn(
+                  "h-10 w-full rounded-md px-2 text-sm md:w-auto md:px-4",
+                  primaryView === "categories"
+                    ? "bg-background text-foreground shadow-sm hover:bg-background md:bg-primary md:text-primary-foreground md:hover:bg-primary/90"
+                    : "text-muted-foreground hover:bg-transparent hover:text-foreground md:border md:border-border md:bg-background md:text-foreground md:hover:bg-muted",
+                )}
               >
                 Categorias criadas
               </Button>
@@ -723,60 +736,116 @@ export function HanziCatalog({
           <div className="flex flex-col gap-5">
             {primaryView === "library" && <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-bold">Explore a biblioteca</h2>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant={selectedHSKs.length > 0 ? "secondary" : "outline"}
-                    className="rounded-full"
-                  >
-                    <ListFilter data-icon="inline-start" />
-                    HSK{selectedHSKs.length > 0 ? ` · ${selectedHSKs.length}` : ""}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-56">
-                  <p className="mb-3 text-sm font-medium">Filtrar por nível HSK</p>
-                  <div className="flex flex-col gap-3">
-                    {["hsk1", "hsk2", "hsk3", "hsk4", "hsk5", "hsk6"].map((level, index) => (
-                      <label key={level} className="flex cursor-pointer items-center gap-2 text-sm">
-                        <Checkbox
-                          checked={selectedHSKs.includes(level)}
-                          onCheckedChange={(checked) => toggleHSKFilter(level, checked === true)}
-                        />
-                        HSK {index + 1}
-                      </label>
-                    ))}
-                  </div>
-                </PopoverContent>
-              </Popover>
+              <div className="hidden md:block">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant={selectedHSKs.length > 0 ? "secondary" : "outline"}
+                      className="rounded-full"
+                    >
+                      <ListFilter data-icon="inline-start" />
+                      HSK{selectedHSKs.length > 0 ? ` · ${selectedHSKs.length}` : ""}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-56">
+                    <p className="mb-3 text-sm font-medium">Filtrar por nível HSK</p>
+                    <div className="flex flex-col gap-3">
+                      {["hsk1", "hsk2", "hsk3", "hsk4", "hsk5", "hsk6"].map((level, index) => (
+                        <label key={level} className="flex cursor-pointer items-center gap-2 text-sm">
+                          <Checkbox
+                            checked={selectedHSKs.includes(level)}
+                            onCheckedChange={(checked) => toggleHSKFilter(level, checked === true)}
+                          />
+                          HSK {index + 1}
+                        </label>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </div>
             </div>}
+            {primaryView === "library" && (
+              <div className="md:hidden">
+                <Button
+                  type="button"
+                  variant={selectedCategoryFilters.length + selectedHSKs.length > 0 ? "secondary" : "outline"}
+                  aria-expanded={isFiltersOpen}
+                  aria-controls="hanzi-catalog-filter-panel"
+                  onClick={() => setIsFiltersOpen((open) => !open)}
+                  className="w-full justify-between"
+                >
+                  <ListFilter data-icon="inline-start" />
+                  Filtros
+                  {selectedCategoryFilters.length + selectedHSKs.length > 0 && (
+                    <Badge variant="secondary">{selectedCategoryFilters.length + selectedHSKs.length}</Badge>
+                  )}
+                  <ChevronDown data-icon="inline-end" className={cn("transition-transform", isFiltersOpen && "rotate-180")} />
+                </Button>
+              </div>
+            )}
             <div className="w-full">
               <div>
-                {primaryView === "library" && <section className="pb-2" aria-label="Filtros por tema">
-                  <h3 className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Filtros</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      ["numbers", "Números"], ["colors", "Cores"], ["family", "Família"], ["food", "Comida"],
-                      ["animals", "Animais"], ["verbs", "Verbos"], ["adjectives", "Adjetivos"], ["places", "Lugares"],
-                      ["professions", "Profissões"], ["time", "Tempo"], ["weather", "Clima"],
-                    ].map(([category, label]) => {
-                      const active = selectedCategoryFilters.includes(category)
-                      return (
-                        <Button
-                          key={category}
-                          type="button"
-                          size="sm"
-                          variant={active ? "default" : "outline"}
-                          aria-pressed={active}
-                          onClick={() => toggleCategoryFilter(category)}
-                          className="rounded-full"
-                        >
-                          {label}
-                        </Button>
-                      )
-                    })}
-                  </div>
-                </section>}
+                {primaryView === "library" && (
+                  <section
+                    id="hanzi-catalog-filter-panel"
+                    className={cn("pb-2 md:block", isFiltersOpen ? "block" : "hidden")}
+                    aria-label="Filtros da biblioteca"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2 md:hidden">
+                      <h3 className="px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Temas</h3>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            type="button"
+                            variant={selectedHSKs.length > 0 ? "secondary" : "outline"}
+                            className="rounded-full"
+                          >
+                            <ListFilter data-icon="inline-start" />
+                            HSK{selectedHSKs.length > 0 ? ` · ${selectedHSKs.length}` : ""}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-56">
+                          <p className="mb-3 text-sm font-medium">Filtrar por nível HSK</p>
+                          <div className="flex flex-col gap-3">
+                            {["hsk1", "hsk2", "hsk3", "hsk4", "hsk5", "hsk6"].map((level, index) => (
+                              <label key={level} className="flex cursor-pointer items-center gap-2 text-sm">
+                                <Checkbox
+                                  checked={selectedHSKs.includes(level)}
+                                  onCheckedChange={(checked) => toggleHSKFilter(level, checked === true)}
+                                />
+                                HSK {index + 1}
+                              </label>
+                            ))}
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                    <h3 className="mb-2 hidden px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground md:block">Filtros</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        ["numbers", "Números"], ["colors", "Cores"], ["family", "Família"], ["food", "Comida"],
+                        ["animals", "Animais"], ["verbs", "Verbos"], ["adjectives", "Adjetivos"], ["places", "Lugares"],
+                        ["professions", "Profissões"], ["time", "Tempo"], ["weather", "Clima"],
+                      ].map(([category, label]) => {
+                        const active = selectedCategoryFilters.includes(category)
+                        return (
+                          <Button
+                            key={category}
+                            type="button"
+                            size="sm"
+                            variant={active ? "default" : "outline"}
+                            aria-pressed={active}
+                            onClick={() => toggleCategoryFilter(category)}
+                            className="rounded-full"
+                          >
+                            {label}
+                          </Button>
+                        )
+                      })}
+                    </div>
+                  </section>
+                )}
                 {primaryView === "categories" && (
                   <section className="mt-2 space-y-2" aria-labelledby="my-categories-heading">
                     <h2 id="my-categories-heading" className="text-2xl font-bold leading-tight">Minhas Categorias</h2>
