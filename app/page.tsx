@@ -525,7 +525,8 @@ export default function HomePage() {
                   placeholder="Ex.: 水, shuǐ ou água"
                   className="pl-9"
                 />
-                <div aria-live="polite" className="absolute left-0 right-0 top-full z-20 mt-2 flex max-h-[min(28rem,60vh)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg">
+                {(isSearchingHanzi || hasSearchedHanzi || hanziSearchError || hanziSearchResults.length > 0 || hasMoreHanziSearchResults) && (
+                  <div aria-live="polite" className="absolute left-0 right-0 top-full z-20 mt-2 flex max-h-[min(28rem,60vh)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg">
                 {isSearchingHanzi && (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> Buscando no catálogo completo...
@@ -580,7 +581,8 @@ export default function HomePage() {
                     Carregar mais resultados
                   </Button>
                 )}
-                </div>
+                  </div>
+                )}
               </div>
             </section>}
 
