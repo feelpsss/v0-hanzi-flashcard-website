@@ -24,7 +24,9 @@ export default function HomePage() {
   const [hasSearchedHanzi, setHasSearchedHanzi] = useState(false)
   const [hanziSearchError, setHanziSearchError] = useState("")
   const [hasMoreHanziSearchResults, setHasMoreHanziSearchResults] = useState(false)
+  const [isHanziSearchDropdownOpen, setIsHanziSearchDropdownOpen] = useState(false)
   const [addSource, setAddSource] = useState<"library" | "category" | null>(null)
+  const homeSearchDropdownRef = useRef<HTMLDivElement>(null)
   const homeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
@@ -72,6 +74,19 @@ export default function HomePage() {
     if (homeSearchTimerRef.current) clearTimeout(homeSearchTimerRef.current)
     homeSearchControllerRef.current?.abort()
   }, [])
+
+  useEffect(() => {
+    if (!isHanziSearchDropdownOpen) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!homeSearchDropdownRef.current?.contains(event.target as Node)) {
+        setIsHanziSearchDropdownOpen(false)
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown)
+    return () => document.removeEventListener("pointerdown", handlePointerDown)
+  }, [isHanziSearchDropdownOpen])
 
   useEffect(() => {
     if (selectedSearchResultIndex < 0) return
@@ -325,6 +340,10 @@ export default function HomePage() {
 
   const handleHomeSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key === "Escape") {
+      setIsHanziSearchDropdownOpen(false)
+      return
+    }
 
     const resultIdPrefix = event.currentTarget.dataset.searchSurface === "mobile"
       ? "mobile-home-hanzi-search-result"
@@ -508,7 +527,7 @@ export default function HomePage() {
                 <h4 id="hanzi-search-title" className="font-semibold">Pesquisar na biblioteca</h4>
                 <p className="mt-1 text-sm text-muted-foreground">Pesquise por caractere, pinyin ou significado enquanto digita.</p>
               </div>
-              <div className="relative">
+              <div ref={homeSearchDropdownRef} className="relative">
                 <label htmlFor="home-hanzi-search" className="sr-only">Pesquisar Hanzi, pinyin ou significado</label>
                 <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
@@ -516,17 +535,18 @@ export default function HomePage() {
                   data-search-surface="desktop"
                   role="combobox"
                   aria-autocomplete="list"
-                  aria-expanded={hanziSearchResults.length > 0}
-                  aria-controls={hanziSearchResults.length > 0 ? "home-hanzi-search-results" : undefined}
+                  aria-expanded={isHanziSearchDropdownOpen && (isSearchingHanzi || hasSearchedHanzi || Boolean(hanziSearchError) || hanziSearchResults.length > 0 || hasMoreHanziSearchResults)}
+                  aria-controls={isHanziSearchDropdownOpen && hanziSearchResults.length > 0 ? "home-hanzi-search-results" : undefined}
                   aria-activedescendant={selectedSearchResultIndex >= 0 ? `home-hanzi-search-result-${selectedSearchResultIndex}` : undefined}
                   value={hanziSearchQuery}
                   onChange={(event) => handleHanziSearchChange(event.target.value)}
+                  onFocus={() => setIsHanziSearchDropdownOpen(true)}
                   onKeyDown={handleHomeSearchKeyDown}
                   placeholder="Ex.: 水, shuǐ ou água"
                   className="pl-9"
                 />
-                {(isSearchingHanzi || hasSearchedHanzi || hanziSearchError || hanziSearchResults.length > 0 || hasMoreHanziSearchResults) && (
-                  <div aria-live="polite" className="absolute left-0 right-0 top-full z-20 mt-2 flex max-h-[min(28rem,60vh)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg">
+                {isHanziSearchDropdownOpen && (isSearchingHanzi || hasSearchedHanzi || hanziSearchError || hanziSearchResults.length > 0 || hasMoreHanziSearchResults) && (
+                  <div id="home-hanzi-search-popup" aria-live="polite" className="absolute left-0 right-0 top-full z-20 mt-2 flex max-h-[min(28rem,60vh)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg">
                 {isSearchingHanzi && (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> Buscando no catálogo completo...
