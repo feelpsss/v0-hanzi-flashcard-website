@@ -777,38 +777,43 @@ export function HanziCatalog({
                     })}
                   </div>
                 </section>}
-                {primaryView === "categories" && <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {customCategories.length > 0 && (
-                    <TabsList className="flex h-auto w-auto flex-wrap justify-start gap-2 bg-transparent p-0">
-                      {customCategories.map((category) => (
-                        <TabsTrigger
-                          key={category.id}
-                          value={`custom-${category.id}`}
-                          onDragOver={(event) => handleCategoryDragOver(event, category.id)}
-                          onDrop={(event) => handleCategoryDrop(event, category.id)}
-                          className={cn(
-                            "w-auto flex-none gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
-                            dragOverCategoryId === category.id && "bg-primary/15 ring-2 ring-primary",
-                          )}
-                          aria-label={category.name}
-                        >
-                          <span>{category.name}</span>
-                          <Badge variant="secondary" className="px-1.5 py-0 text-xs">{category.cards.length}</Badge>
-                        </TabsTrigger>
-                      ))}
-                    </TabsList>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={openCategoryModal}
-                    className="rounded-full"
-                  >
-                    <FolderPlus data-icon="inline-start" />
-                    Nova categoria
-                  </Button>
-                </div>}
+                {primaryView === "categories" && (
+                  <section className="mt-3 space-y-3" aria-labelledby="my-categories-heading">
+                    <h2 id="my-categories-heading" className="text-2xl font-bold">Minhas Categorias</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {customCategories.length > 0 && (
+                        <TabsList className="flex h-auto w-auto flex-wrap justify-start gap-2 bg-transparent p-0">
+                          {customCategories.map((category) => (
+                            <TabsTrigger
+                              key={category.id}
+                              value={`custom-${category.id}`}
+                              onDragOver={(event) => handleCategoryDragOver(event, category.id)}
+                              onDrop={(event) => handleCategoryDrop(event, category.id)}
+                              className={cn(
+                                "w-auto flex-none gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
+                                dragOverCategoryId === category.id && "bg-primary/15 ring-2 ring-primary",
+                              )}
+                              aria-label={category.name}
+                            >
+                              <span>{category.name}</span>
+                              <Badge variant="secondary" className="px-1.5 py-0 text-xs">{category.cards.length}</Badge>
+                            </TabsTrigger>
+                          ))}
+                        </TabsList>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={openCategoryModal}
+                        className="rounded-full"
+                      >
+                        <FolderPlus data-icon="inline-start" />
+                        Nova categoria
+                      </Button>
+                    </div>
+                  </section>
+                )}
 
                 {/* Desktop sidebar - modified from existing */}
                 <TabsList className="hidden">
