@@ -6,9 +6,10 @@ import { X, ArrowRight, RotateCw, ArrowLeft } from "lucide-react"
 
 interface TutorialOverlayProps {
   onClose: () => void
+  studyMode: "reading" | "writing"
 }
 
-export function TutorialOverlay({ onClose }: TutorialOverlayProps) {
+export function TutorialOverlay({ onClose, studyMode }: TutorialOverlayProps) {
   const [step, setStep] = useState(1)
 
   const handleNext = () => {
@@ -71,7 +72,7 @@ export function TutorialOverlay({ onClose }: TutorialOverlayProps) {
                 <p className="font-semibold text-lg">Como funciona o flashcard?</p>
                 <p className="text-muted-foreground">
                   Clique no card ou pressione <kbd className="px-2 py-1 bg-muted rounded text-sm">Espaço</kbd> para
-                  virar e revelar o pinyin e significado.
+                  {studyMode === "writing" ? " revelar o Hanzi." : " revelar o pinyin e o significado."}
                 </p>
               </div>
             </div>

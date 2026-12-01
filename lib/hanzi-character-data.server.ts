@@ -33,6 +33,11 @@ function normalizeUnicode(value: string): string {
   return /^[0-9A-F]{4,6}$/.test(normalized) ? `U+${normalized}` : value.trim().toUpperCase()
 }
 
+function hasLearningData(entry: HanziCharacter): boolean {
+  return entry.pinyin.some((value) => value.trim().length > 0) && entry.meanings.some((value) => value.trim().length > 0)
+}
+
+
 export function loadHanziCharacterDataset(): Promise<HanziCharacterDataset> {
   datasetPromise ??= readFile(datasetUrl, "utf8").then((contents) => JSON.parse(contents) as HanziCharacterDataset)
   return datasetPromise
@@ -47,10 +52,11 @@ async function loadCharacterIndex(): Promise<Map<string, HanziCharacter>> {
 
 async function loadSearchIndex(): Promise<RankedEntry[]> {
   searchIndexPromise ??= loadHanziCharacterDataset().then(({ characters }) => {
+    const catalogCharacters = characters.filter(hasLearningData)
     const characterIndex = new Map<string, HanziCharacter>()
     const unicodeIndex = new Map<string, HanziCharacter>()
     const firstCharacterIndex = new Map<string, RankedEntry[]>()
-    const searchableEntries = characters.map((entry) => ({
+    const searchableEntries = catalogCharacters.map((entry) => ({
       entry,
       pinyin: [...new Set([...entry.pinyin, ...(entry.pinyinNumeric ?? [])].map(normalizeSearchValue))],
       meanings: entry.meanings.map(normalizeSearchValue),
@@ -108,9 +114,10 @@ export async function getHanziCharacter(character: string): Promise<HanziCharact
 
 export async function listHanziCharacters({ limit = 50, offset = 0 }: { limit?: number; offset?: number } = {}): Promise<HanziCharacter[]> {
   const { characters } = await loadHanziCharacterDataset()
+  const catalogCharacters = characters.filter(hasLearningData)
   const resultLimit = Math.max(1, Math.min(limit, 100))
   const resultOffset = Math.max(0, Math.floor(offset))
-  return characters.slice(resultOffset, resultOffset + resultLimit + 1)
+  return catalogCharacters.slice(resultOffset, resultOffset + resultLimit + 1)
 }
 
 export async function searchHanziCharacters({

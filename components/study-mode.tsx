@@ -145,7 +145,7 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {showTutorial && <TutorialOverlay onClose={handleCloseTutorial} />}
+      {showTutorial && <TutorialOverlay studyMode={studyMode} onClose={handleCloseTutorial} />}
 
       {showQuitModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -256,7 +256,7 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
                           )}
                           <div className="text-sm text-muted-foreground flex items-center justify-center gap-2">
                             <RotateCw className="h-4 w-4" />
-                            Pressione <kbd className="px-2 py-1 bg-muted rounded">Espaço</kbd> ou toque para virar
+                            Pressione <kbd className="px-2 py-1 bg-muted rounded">Espaço</kbd> ou toque para revelar {studyMode === "writing" ? "o Hanzi." : "o pinyin e o significado."}
                           </div>
                         </div>
                       </div>
