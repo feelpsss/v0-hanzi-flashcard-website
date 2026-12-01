@@ -750,6 +750,12 @@ export function HanziCatalog({
                 </div>
                 {customCategories.length > 0 ? (
                   <TabsList className="mt-2 flex h-auto w-full flex-wrap justify-start gap-2 bg-transparent p-0">
+                    <TabsTrigger
+                      value="all"
+                      className="w-auto flex-none rounded-full border border-border bg-background px-3 py-1.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                    >
+                      Visão geral
+                    </TabsTrigger>
                     {customCategories.map((category) => (
                       <TabsTrigger
                         key={category.id}
