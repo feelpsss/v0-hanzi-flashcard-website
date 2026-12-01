@@ -38,6 +38,7 @@ export function HanziCatalog({
   const [hanziCatalog, setHanziCatalog] = useState<Record<string, any[]>>({})
   const [searchTerm, setSearchTerm] = useState("")
   const [activeTab, setActiveTab] = useState("all")
+  const [primaryView, setPrimaryView] = useState<"library" | "categories">("library")
   const [selectedHSKs, setSelectedHSKs] = useState<string[]>([])
   const [selectedCategoryFilters, setSelectedCategoryFilters] = useState<string[]>([])
 
@@ -398,6 +399,7 @@ export function HanziCatalog({
     persistCustomCategories([...customCategories, newCategory])
     setShowCategoryModal(false)
     const newCategoryTab = `custom-${newCategory.id}`
+    setPrimaryView("categories")
     setActiveTab(newCategoryTab)
   }
 
@@ -422,7 +424,7 @@ export function HanziCatalog({
     persistCustomCategories(remaining)
     setCategoryToDelete(null)
     if (activeTab === `custom-${id}`) {
-      setActiveTab("all")
+      setActiveTab(remaining[0] ? `custom-${remaining[0].id}` : "")
     }
   }
 
@@ -673,6 +675,30 @@ export function HanziCatalog({
       <main className="container mx-auto px-4 py-6 pb-28 lg:pb-6">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
           <section className="min-w-0">
+            <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Seções da biblioteca">
+              <Button
+                type="button"
+                aria-pressed={primaryView === "library"}
+                variant={primaryView === "library" ? "default" : "outline"}
+                onClick={() => {
+                  setPrimaryView("library")
+                  setActiveTab("all")
+                }}
+              >
+                Biblioteca completa
+              </Button>
+              <Button
+                type="button"
+                aria-pressed={primaryView === "categories"}
+                variant={primaryView === "categories" ? "default" : "outline"}
+                onClick={() => {
+                  setPrimaryView("categories")
+                  setActiveTab(customCategories[0] ? `custom-${customCategories[0].id}` : "")
+                }}
+              >
+                Categorias criadas
+              </Button>
+            </div>
         <Tabs
           value={activeTab}
           onValueChange={(value) => {
@@ -681,8 +707,10 @@ export function HanziCatalog({
         >
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">Explore a biblioteca</h2>
-              <Popover>
+              <h2 className="text-2xl font-bold">
+                {primaryView === "library" ? "Explore a biblioteca" : "Minhas categorias"}
+              </h2>
+              {primaryView === "library" && <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
@@ -707,11 +735,11 @@ export function HanziCatalog({
                     ))}
                   </div>
                 </PopoverContent>
-              </Popover>
+              </Popover>}
             </div>
             <div className="w-full">
               <div>
-                <section className="pb-2" aria-label="Filtros por tema">
+                {primaryView === "library" && <section className="pb-2" aria-label="Filtros por tema">
                   <h3 className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Filtros</h3>
                   <div className="flex flex-wrap gap-2">
                     {[
@@ -735,8 +763,8 @@ export function HanziCatalog({
                       )
                     })}
                   </div>
-                </section>
-                <div className="mt-3 flex items-center justify-between gap-3 px-1">
+                </section>}
+                {primaryView === "categories" && <div className="mt-3 flex items-center justify-between gap-3 px-1">
                   <div>
                     <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                       Minhas Categorias
@@ -747,15 +775,9 @@ export function HanziCatalog({
                     <FolderPlus className="mr-1 h-4 w-4" />
                     Criar
                   </Button>
-                </div>
-                {customCategories.length > 0 ? (
+                </div>}
+                {primaryView === "categories" && (customCategories.length > 0 ? (
                   <TabsList className="mt-2 flex h-auto w-full flex-wrap justify-start gap-2 bg-transparent p-0">
-                    <TabsTrigger
-                      value="all"
-                      className="w-auto flex-none rounded-full border border-border bg-background px-3 py-1.5 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                    >
-                      Visão geral
-                    </TabsTrigger>
                     {customCategories.map((category) => (
                       <TabsTrigger
                         key={category.id}
@@ -775,7 +797,7 @@ export function HanziCatalog({
                   </TabsList>
                 ) : (
                   <p className="px-1 pt-1 text-xs text-muted-foreground">Nenhuma categoria criada ainda.</p>
-                )}
+                ))}
                 {/* Custom categories - desktop */}
                 <div className="hidden">
                   <div className="mb-2 flex items-center justify-between gap-2 px-1">
