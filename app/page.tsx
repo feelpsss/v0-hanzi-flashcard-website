@@ -5,7 +5,7 @@ import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus } from "lucide-react"
+import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
@@ -543,8 +543,20 @@ export default function HomePage() {
                   onFocus={() => setIsHanziSearchDropdownOpen(true)}
                   onKeyDown={handleHomeSearchKeyDown}
                   placeholder="Ex.: 水, shuǐ ou água"
-                  className="pl-9"
+                  className={hanziSearchQuery ? "pl-9 pr-10" : "pl-9"}
                 />
+                {hanziSearchQuery && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleHanziSearchChange("")}
+                    aria-label="Limpar pesquisa e redefinir resultados"
+                    className="absolute right-1 top-1/2 size-8 -translate-y-1/2"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                )}
                 {isHanziSearchDropdownOpen && (isSearchingHanzi || hasSearchedHanzi || hanziSearchError || hanziSearchResults.length > 0 || hasMoreHanziSearchResults) && (
                   <div id="home-hanzi-search-popup" aria-live="polite" className="absolute left-0 right-0 top-full z-20 mt-2 flex max-h-[min(28rem,60vh)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg">
                 {isSearchingHanzi && (

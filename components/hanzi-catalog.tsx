@@ -938,8 +938,20 @@ export function HanziCatalog({
                         placeholder="Buscar na biblioteca..."
                         value={customCategorySearch[category.id] ?? ""}
                         onChange={(event) => handleCustomCategorySearchChange(category.id, event.target.value)}
-                        className="pl-10"
+                        className={cn("pl-10", customCategorySearch[category.id] && "pr-10")}
                       />
+                      {customCategorySearch[category.id] && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleCustomCategorySearchChange(category.id, "")}
+                          aria-label={`Limpar busca da categoria ${category.name}`}
+                          className="absolute right-1 top-1/2 size-8 -translate-y-1/2"
+                        >
+                          <X aria-hidden="true" />
+                        </Button>
+                      )}
                     </div>
                     {(() => {
                       const query = (customCategorySearch[category.id] ?? "").trim()

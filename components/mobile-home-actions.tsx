@@ -15,6 +15,7 @@ import {
   Plus,
   Search,
   Upload,
+  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -301,8 +302,20 @@ export function MobileHomeActions({
                     value={searchQuery}
                     onChange={(event) => onSearchChange(event.target.value)}
                     onKeyDown={onSearchKeyDown}
-                    className="h-12 pl-10"
+                    className={`h-12 pl-10 ${searchQuery ? "pr-10" : ""}`}
                   />
+                  {searchQuery && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => onSearchChange("")}
+                      aria-label="Limpar pesquisa e redefinir resultados"
+                      className="absolute right-1 top-1/2 size-8 -translate-y-1/2"
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  )}
                 </div>
                 <div aria-live="polite" className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-lg">
                   {isSearching && <p className="flex items-center gap-2 px-1 py-3 text-sm text-muted-foreground"><LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Buscando no catálogo completo...</p>}
