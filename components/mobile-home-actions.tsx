@@ -123,19 +123,18 @@ export function MobileHomeActions({
 
   return (
     <>
-      <section className="mx-auto flex w-full max-w-xl flex-col gap-3 md:hidden" aria-label="Ações principais">
-        <Button type="button" className="h-16 justify-start gap-3 text-base" onClick={() => setScreen("choices")}>
-          <Plus aria-hidden="true" data-icon="inline-start" />
-          Adicionar flashcards
-        </Button>
-        <Button type="button" variant="outline" className="h-16 justify-start gap-3 text-base" onClick={onOpenCatalog}>
-          <Library aria-hidden="true" data-icon="inline-start" />
-          Acessar biblioteca
-        </Button>
-      </section>
-
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex max-h-[min(78dvh,680px)] w-full max-w-xl flex-col">
+          <section className="grid grid-cols-2 gap-2 pb-2" aria-label="Ações principais">
+            <Button type="button" className="h-11 gap-2 px-2 text-sm" onClick={() => setScreen("choices")}>
+              <Plus aria-hidden="true" className="size-4 shrink-0" />
+              Adicionar
+            </Button>
+            <Button type="button" variant="outline" className="h-11 gap-2 px-2 text-sm" onClick={onOpenCatalog}>
+              <Library aria-hidden="true" className="size-4 shrink-0" />
+              Biblioteca
+            </Button>
+          </section>
           <div className="flex min-h-10 w-full items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2">
               <BookOpen aria-hidden="true" className="size-4 shrink-0 text-primary" />
