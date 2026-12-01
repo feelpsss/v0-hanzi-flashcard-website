@@ -137,7 +137,7 @@ export function MobileHomeActions({
         </div>
       </section>
 
-      <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+      <footer className="sticky bottom-0 z-40 -mx-4 border-t border-border bg-background/95 px-4 pt-2 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex max-h-[min(78dvh,680px)] w-full max-w-xl flex-col">
           <div className="flex min-h-10 w-full items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-2">

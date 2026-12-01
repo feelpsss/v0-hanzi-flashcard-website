@@ -449,7 +449,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="container mx-auto flex min-h-[calc(100dvh-4.25rem)] flex-col px-4 pb-44 pt-8 md:min-h-0 md:py-12">
+      <main className="container mx-auto flex min-h-[calc(100dvh-4.25rem)] flex-col px-4 pt-8 md:min-h-0 md:py-12">
         <MobileHomeActions
           flashcards={flashcards}
           customCategories={customCategories}
