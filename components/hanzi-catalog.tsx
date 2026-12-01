@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArrowLeft, Search, Plus, Check, X, FolderPlus, Trash2, ListFilter } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Toaster } from "@/components/ui/sonner"
 import { HANZI_CATALOG_REFERENCES } from "@/lib/hanzi-data"
@@ -48,8 +49,6 @@ export function HanziCatalog({
   >([])
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState("")
-  const [categorySelection, setCategorySelection] = useState<any[]>([])
-  const [categoryModalSearch, setCategoryModalSearch] = useState("")
   const [customCategorySearch, setCustomCategorySearch] = useState<Record<string, string>>({})
   const [categoryToDelete, setCategoryToDelete] = useState<{ id: string; name: string } | null>(null)
   const [broadResults, setBroadResults] = useState<HanziCharacterSearchResult[]>([])
@@ -363,45 +362,23 @@ export function HanziCatalog({
     localStorage.setItem("customHanziCategories", JSON.stringify(categories))
   }
 
-  // Unique list of every character in the built-in catalog, used to pick cards for a custom category
-  const allCatalogCards = useMemo(() => {
-    const map = new Map<string, any>()
-    Object.values(hanziCatalog)
-      .flat()
-      .forEach((card) => {
-        if (!map.has(card.hanzi)) map.set(card.hanzi, card)
-      })
-    return Array.from(map.values())
-  }, [hanziCatalog])
-
   const openCategoryModal = () => {
     setNewCategoryName("")
-    setCategorySelection([])
-    setCategoryModalSearch("")
     setShowCategoryModal(true)
-  }
-
-  const toggleCategorySelection = (card: any) => {
-    setCategorySelection((prev) =>
-      prev.some((c) => c.hanzi === card.hanzi)
-        ? prev.filter((c) => c.hanzi !== card.hanzi)
-        : [...prev, card],
-    )
   }
 
   const handleCreateCategory = () => {
     const name = newCategoryName.trim()
-    if (!name || categorySelection.length === 0) return
+    if (!name) return
     const newCategory = {
       id: `cat-${Date.now()}`,
       name,
-      cards: categorySelection,
+      cards: [],
     }
     persistCustomCategories([...customCategories, newCategory])
     setShowCategoryModal(false)
-    const newCategoryTab = `custom-${newCategory.id}`
     setPrimaryView("categories")
-    setActiveTab(newCategoryTab)
+    setActiveTab(`custom-${newCategory.id}`)
   }
 
   const addCardsToCustomCategory = (categoryId: string, cards: any[]) => {
@@ -428,17 +405,6 @@ export function HanziCatalog({
       setActiveTab(remaining[0] ? `custom-${remaining[0].id}` : "")
     }
   }
-
-  const filteredCategoryModalCards = useMemo(() => {
-    if (!categoryModalSearch) return allCatalogCards
-    const term = categoryModalSearch.toLowerCase()
-    return allCatalogCards.filter(
-      (card) =>
-        card.hanzi.includes(categoryModalSearch) ||
-        card.pinyin.toLowerCase().includes(term) ||
-        card.meaning.toLowerCase().includes(term),
-    )
-  }, [allCatalogCards, categoryModalSearch])
 
   const isAlreadyAdded = (hanzi: string) => {
     // Use existingFlashcards if onRemoveCard is provided, otherwise check against flashcards (from updates)
@@ -707,11 +673,9 @@ export function HanziCatalog({
           }}
         >
           <div className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-2xl font-bold">
-                {primaryView === "library" ? "Explore a biblioteca" : "Minhas categorias"}
-              </h2>
-              {primaryView === "library" && <Popover>
+            {primaryView === "library" && <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl font-bold">Explore a biblioteca</h2>
+              <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
@@ -736,8 +700,8 @@ export function HanziCatalog({
                     ))}
                   </div>
                 </PopoverContent>
-              </Popover>}
-            </div>
+              </Popover>
+            </div>}
             <div className="w-full">
               <div>
                 {primaryView === "library" && <section className="pb-2" aria-label="Filtros por tema">
@@ -765,73 +729,38 @@ export function HanziCatalog({
                     })}
                   </div>
                 </section>}
-                {primaryView === "categories" && <div className="mt-3 flex items-center justify-between gap-3 px-1">
-                  <p className="text-xs text-muted-foreground">Arraste um hanzi para uma categoria ou para a sua seleção.</p>
-                  <Button variant="ghost" size="sm" onClick={openCategoryModal} className="shrink-0 px-2">
-                    <FolderPlus className="mr-1 h-4 w-4" />
-                    Criar
-                  </Button>
-                </div>}
-                {primaryView === "categories" && (customCategories.length > 0 ? (
-                  <TabsList className="mt-2 flex h-auto w-full flex-wrap justify-start gap-2 bg-transparent p-0">
-                    {customCategories.map((category) => (
-                      <TabsTrigger
-                        key={category.id}
-                        value={`custom-${category.id}`}
-                        onDragOver={(event) => handleCategoryDragOver(event, category.id)}
-                        onDrop={(event) => handleCategoryDrop(event, category.id)}
-                        className={cn(
-                          "w-auto flex-none gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
-                          dragOverCategoryId === category.id && "bg-primary/15 ring-2 ring-primary",
-                        )}
-                        aria-label={`${category.name}, soltar hanzi para adicionar`}
-                      >
-                        <span>{category.name}</span>
-                        <Badge variant="secondary" className="px-1.5 py-0 text-xs">{category.cards.length}</Badge>
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                ) : (
-                  <p className="px-1 pt-1 text-xs text-muted-foreground">Nenhuma categoria criada ainda.</p>
-                ))}
-                {/* Custom categories - desktop */}
-                <div className="hidden">
-                  <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                        Minhas Categorias
-                      </h3>
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={openCategoryModal} className="shrink-0 px-2">
-                      <FolderPlus className="mr-1 h-4 w-4" />
-                      Criar
-                    </Button>
-                  </div>
-                  {customCategories.length > 0 ? (
-                    <p className="px-1 pb-2 text-xs text-muted-foreground">Arraste um hanzi até uma categoria para adicioná-lo.</p>
-                  ) : null}
-                  {customCategories.length > 0 ? (
-                    <TabsList className="flex flex-col h-auto w-full gap-1 bg-transparent p-0">
+                {primaryView === "categories" && <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {customCategories.length > 0 && (
+                    <TabsList className="flex h-auto w-auto flex-wrap justify-start gap-2 bg-transparent p-0">
                       {customCategories.map((category) => (
                         <TabsTrigger
                           key={category.id}
                           value={`custom-${category.id}`}
                           onDragOver={(event) => handleCategoryDragOver(event, category.id)}
                           onDrop={(event) => handleCategoryDrop(event, category.id)}
-                          className={cn("w-full justify-start gap-2", dragOverCategoryId === category.id && "bg-primary/15 ring-2 ring-primary")}
-                          aria-label={`${category.name}, soltar hanzi para adicionar`}
+                          className={cn(
+                            "w-auto flex-none gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
+                            dragOverCategoryId === category.id && "bg-primary/15 ring-2 ring-primary",
+                          )}
+                          aria-label={category.name}
                         >
-                          <span className="truncate">{category.name}</span>
-                          <Badge variant="secondary" className="ml-auto shrink-0 px-1.5 py-0 text-xs">{category.cards.length}</Badge>
+                          <span>{category.name}</span>
+                          <Badge variant="secondary" className="px-1.5 py-0 text-xs">{category.cards.length}</Badge>
                         </TabsTrigger>
                       ))}
                     </TabsList>
-                  ) : (
-                    <p className="text-xs text-muted-foreground px-1 mb-2">
-                      Nenhuma categoria criada ainda.
-                    </p>
                   )}
-                </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={openCategoryModal}
+                    className="rounded-full"
+                  >
+                    <FolderPlus data-icon="inline-start" />
+                    Nova categoria
+                  </Button>
+                </div>}
 
                 {/* Desktop sidebar - modified from existing */}
                 <TabsList className="hidden">
@@ -894,7 +823,7 @@ export function HanziCatalog({
               </div>
             </div>
 
-            <div className="relative">
+            {primaryView === "library" && <div className="relative">
               <label htmlFor="hanzi-catalog-search" className="sr-only">
                 Pesquisar por hanzi, pinyin ou significado
               </label>
@@ -918,8 +847,7 @@ export function HanziCatalog({
                   <X />
                 </Button>
               )}
-            </div>
-            <p className="text-xs text-muted-foreground">Segure Shift e clique em um hanzi para selecionar vários de uma vez.</p>
+            </div>}
 
             <div className="w-full">
               <TabsContent value="hsk-filter" className="space-y-4 mt-0">
@@ -1249,101 +1177,49 @@ export function HanziCatalog({
         </div>
       )}
 
-      {showCategoryModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-card border-2 border-border rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="p-6 border-b border-border">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <FolderPlus className="h-5 w-5 text-primary" />
-                  <h3 className="text-xl font-bold">Nova Categoria</h3>
-                </div>
-                <button
-                  onClick={() => setShowCategoryModal(false)}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label="Fechar"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <label className="text-sm font-medium mb-1.5 block" htmlFor="category-name">
+      <Dialog open={showCategoryModal} onOpenChange={setShowCategoryModal}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <div className="flex items-center justify-between gap-4">
+              <DialogTitle>Nova categoria</DialogTitle>
+              <DialogClose asChild>
+                <Button type="button" variant="ghost" size="icon" aria-label="Fechar">
+                  <X />
+                </Button>
+              </DialogClose>
+            </div>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              handleCreateCategory()
+            }}
+            className="flex flex-col gap-4"
+          >
+            <div className="flex flex-col gap-2">
+              <label htmlFor="category-name" className="text-sm font-medium">
                 Nome da categoria
               </label>
               <Input
                 id="category-name"
-                placeholder="Ex.: Meu vocabulário, Revisão da prova..."
+                placeholder="Ex.: Vocabulário de viagem"
                 value={newCategoryName}
-                onChange={(e) => setNewCategoryName(e.target.value)}
-                className="mb-4"
+                onChange={(event) => setNewCategoryName(event.target.value)}
+                autoFocus
               />
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-medium" htmlFor="category-search">
-                  Selecione os caracteres
-                </label>
-                <Badge variant="secondary">{categorySelection.length} selecionados</Badge>
-              </div>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="category-search"
-                  placeholder="Buscar por hanzi, pinyin ou significado..."
-                  value={categoryModalSearch}
-                  onChange={(e) => setCategoryModalSearch(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
             </div>
-
-            <div className="flex-1 overflow-y-auto p-6">
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
-                {filteredCategoryModalCards.map((card) => {
-                  const isSelected = categorySelection.some((c) => c.hanzi === card.hanzi)
-                  return (
-                    <button
-                      key={card.hanzi}
-                      onClick={() => toggleCategorySelection(card)}
-                      className={`relative p-2 border-2 rounded-lg transition-all text-center ${
-                        isSelected
-                          ? "border-primary bg-primary/10 shadow-sm"
-                          : "border-border bg-card hover:border-primary/50"
-                      }`}
-                    >
-                      {isSelected && (
-                        <div className="absolute top-1 right-1 rounded-full bg-primary text-primary-foreground p-0.5">
-                          <Check className="h-3 w-3" />
-                        </div>
-                      )}
-                      <div className="text-2xl">{card.hanzi}</div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {card.pinyin || "Leitura não cadastrada"}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-              {filteredCategoryModalCards.length === 0 && (
-                <p className="text-center text-sm text-muted-foreground py-8">
-                  Nenhum caractere encontrado para a busca.
-                </p>
-              )}
-            </div>
-
-            <div className="p-6 border-t border-border flex gap-3">
-              <Button variant="outline" onClick={() => setShowCategoryModal(false)} className="flex-1 bg-transparent">
-                Cancelar
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">Cancelar</Button>
+              </DialogClose>
+              <Button type="submit" disabled={!newCategoryName.trim()}>
+                <FolderPlus data-icon="inline-start" />
+                Criar categoria
               </Button>
-              <Button
-                onClick={handleCreateCategory}
-                disabled={!newCategoryName.trim() || categorySelection.length === 0}
-                className="flex-1"
-              >
-                <FolderPlus className="h-4 w-4 mr-2" />
-                Criar Categoria
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete custom category confirmation */}
       {categoryToDelete && (
