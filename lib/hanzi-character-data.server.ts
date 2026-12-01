@@ -16,16 +16,32 @@ let characterIndexPromise: Promise<Map<string, HanziCharacter>> | undefined
 type RankedEntry = {
   entry: HanziCharacter
   pinyin: string[]
+  pinyinNumeric: string[]
   meanings: string[]
 }
 
 let searchIndexPromise: Promise<RankedEntry[]> | undefined
+let pinyinSyllablesPromise: Promise<string[]> | undefined
 let exactCharacterIndex: Map<string, HanziCharacter> | undefined
 let exactUnicodeIndex: Map<string, HanziCharacter> | undefined
 let firstCharacterSearchIndex: Map<string, RankedEntry[]> | undefined
 
 function normalizeSearchValue(value: string): string {
-  return value.toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[1-5]/g, "").trim()
+  return value.toLocaleLowerCase().replaceAll("\u2063", "").normalize("NFD").replace(/\p{M}/gu, "").replace(/[1-5]/g, "").trim()
+}
+
+function normalizeToneSearchValue(value: string): string {
+  const toneMarks: Record<string, string> = {
+    ā: "a1", ē: "e1", ī: "i1", ō: "o1", ū: "u1", ǖ: "v1",
+    á: "a2", é: "e2", í: "i2", ó: "o2", ú: "u2", ǘ: "v2",
+    ǎ: "a3", ě: "e3", ǐ: "i3", ǒ: "o3", ǔ: "u3", ǚ: "v3",
+    à: "a4", è: "e4", ì: "i4", ò: "o4", ù: "u4", ǜ: "v4",
+  }
+  return value.toLocaleLowerCase()
+    .replaceAll("u:", "v")
+    .replaceAll("ü", "v")
+    .replace(/[āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ]/g, (character) => toneMarks[character])
+    .replace(/[^a-z0-9]/g, "")
 }
 
 function normalizeUnicode(value: string): string {
@@ -41,6 +57,22 @@ function hasLearningData(entry: HanziCharacter): boolean {
 export function loadHanziCharacterDataset(): Promise<HanziCharacterDataset> {
   datasetPromise ??= readFile(datasetUrl, "utf8").then((contents) => JSON.parse(contents) as HanziCharacterDataset)
   return datasetPromise
+}
+
+export async function listHanziPinyinSyllables(): Promise<string[]> {
+  pinyinSyllablesPromise ??= loadHanziCharacterDataset().then(({ characters }) => {
+    const syllables = new Set<string>()
+    for (const character of characters) {
+      for (const reading of character.pinyinNumeric ?? []) {
+        for (const match of reading.toLocaleLowerCase().matchAll(/([a-züv]+(?::[a-züv]+)?)[1-5]/g)) {
+          const syllable = match[1].replaceAll("u:", "v").replaceAll("ü", "v")
+          if (syllable !== "xx") syllables.add(syllable)
+        }
+      }
+    }
+    return [...syllables].sort()
+  })
+  return pinyinSyllablesPromise
 }
 
 async function loadCharacterIndex(): Promise<Map<string, HanziCharacter>> {
@@ -59,6 +91,7 @@ async function loadSearchIndex(): Promise<RankedEntry[]> {
     const searchableEntries = catalogCharacters.map((entry) => ({
       entry,
       pinyin: [...new Set([...entry.pinyin, ...(entry.pinyinNumeric ?? [])].map(normalizeSearchValue))],
+      pinyinNumeric: (entry.pinyinNumeric ?? []).map(normalizeToneSearchValue),
       meanings: entry.meanings.map(normalizeSearchValue),
     }))
 
@@ -83,10 +116,16 @@ async function loadSearchIndex(): Promise<RankedEntry[]> {
   return searchIndexPromise
 }
 
-function getSearchRank(searchable: RankedEntry, query: string, unicode: string): number | undefined {
+function getSearchRank(searchable: RankedEntry, query: string, toneQuery: string, unicode: string): number | undefined {
   const { entry } = searchable
   if (entry.character === query) return 0
   if (entry.unicode === unicode) return 1
+  if (/[1-5]/.test(toneQuery)) {
+    if (searchable.pinyinNumeric.includes(toneQuery)) return 2
+    if (searchable.pinyinNumeric.some((value) => value.startsWith(toneQuery))) return 3
+    if (searchable.pinyinNumeric.some((value) => value.includes(toneQuery))) return 6
+    return undefined
+  }
   if (searchable.pinyin.includes(query)) return 2
   if (searchable.pinyin.some((value) => value.startsWith(query))) return 3
   if (searchable.meanings.includes(query)) return 4
@@ -129,6 +168,7 @@ export async function searchHanziCharacters({
 }: HanziCharacterSearchOptions = {}): Promise<HanziCharacter[]> {
   const normalizedQuery = normalizeSearchValue(query.trim())
   if (!normalizedQuery) return []
+  const normalizedToneQuery = normalizeToneSearchValue(query.trim())
 
   const normalizedUnicode = normalizeUnicode(query)
   const resultLimit = Math.max(1, Math.min(limit, 100))
@@ -152,7 +192,7 @@ export async function searchHanziCharacters({
   const prefixCandidates = firstCharacterSearchIndex?.get(Array.from(normalizedQuery)[0]) ?? []
   for (const searchable of prefixCandidates) {
     if (!matchesFilters(searchable.entry)) continue
-    const rank = getSearchRank(searchable, normalizedQuery, normalizedUnicode)
+    const rank = getSearchRank(searchable, normalizedQuery, normalizedToneQuery, normalizedUnicode)
     if (rank !== undefined && rank < 6 && prefixBuckets[rank].length < bucketLimit) {
       prefixBuckets[rank].push(searchable.entry)
     }
@@ -164,7 +204,7 @@ export async function searchHanziCharacters({
   const buckets: HanziCharacter[][] = [[], [], [], [], [], [], []]
   for (const searchable of searchIndex) {
     if (!matchesFilters(searchable.entry)) continue
-    const rank = getSearchRank(searchable, normalizedQuery, normalizedUnicode)
+    const rank = getSearchRank(searchable, normalizedQuery, normalizedToneQuery, normalizedUnicode)
     if (rank !== undefined && buckets[rank].length < bucketLimit) buckets[rank].push(searchable.entry)
   }
 

@@ -4,11 +4,14 @@ import { useState, useEffect, useMemo, useRef } from "react"
 import type { DragEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import { Badge } from "@/components/ui/badge"
 import { HanziStrokeOrder } from "@/components/hanzi-stroke-order"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArrowLeft, Search, Plus, Check, X, FolderPlus, Trash2, ListFilter } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Toaster } from "@/components/ui/sonner"
 import { HANZI_CATALOG_REFERENCES } from "@/lib/hanzi-data"
@@ -34,19 +37,22 @@ export function HanziCatalog({
   onRemoveFlashcard,
 }: HanziCatalogProps) {
   const [selectedCards, setSelectedCards] = useState<any[]>([])
+  const [shiftSelectedCards, setShiftSelectedCards] = useState<any[]>([])
   const [hanziCatalog, setHanziCatalog] = useState<Record<string, any[]>>({})
   const [searchTerm, setSearchTerm] = useState("")
   const [activeTab, setActiveTab] = useState("all")
+  const [primaryView, setPrimaryView] = useState<"library" | "categories">("library")
   const [selectedHSKs, setSelectedHSKs] = useState<string[]>([])
+  const [selectedCategoryFilters, setSelectedCategoryFilters] = useState<string[]>([])
 
   const [customCategories, setCustomCategories] = useState<
     { id: string; name: string; cards: any[] }[]
   >([])
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState("")
-  const [categorySelection, setCategorySelection] = useState<any[]>([])
-  const [categoryModalSearch, setCategoryModalSearch] = useState("")
   const [customCategorySearch, setCustomCategorySearch] = useState<Record<string, string>>({})
+  const [customCategorySelectedIndex, setCustomCategorySelectedIndex] = useState<Record<string, number>>({})
+  const customCategorySearchInputRefs = useRef(new Map<string, HTMLInputElement>())
   const [categoryToDelete, setCategoryToDelete] = useState<{ id: string; name: string } | null>(null)
   const [broadResults, setBroadResults] = useState<HanziCharacterSearchResult[]>([])
   const [broadSearchLoading, setBroadSearchLoading] = useState(true)
@@ -55,7 +61,6 @@ export function HanziCatalog({
   const broadSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const broadSearchControllerRef = useRef<AbortController | null>(null)
   const broadSearchRequestRef = useRef(0)
-  const activeTabBeforeSearchRef = useRef<string | null>(null)
   const [selectedBroadHanzi, setSelectedBroadHanzi] = useState<any>(null)
   const [customCategorySearchResults, setCustomCategorySearchResults] = useState<Record<string, HanziCharacterSearchResult[]>>({})
   const [customCategorySearchLoading, setCustomCategorySearchLoading] = useState<Record<string, boolean>>({})
@@ -110,6 +115,27 @@ export function HanziCatalog({
             // ignore corrupted data
           }
         }
+
+        const knownCards = new Map<string, any>()
+        Object.values(catalog).flat().forEach((card: any) => {
+          if (!knownCards.has(card.hanzi)) knownCards.set(card.hanzi, card)
+        })
+        savedCategories = savedCategories.map((category) => {
+          const normalizedCards = new Map<string, any>()
+          category.cards.forEach((card: any) => {
+            if (typeof card?.hanzi !== "string") return
+            card.hanzi.split("").filter((character: string) => /\p{Script=Han}/u.test(character)).forEach((character: string) => {
+              if (!normalizedCards.has(character)) {
+                normalizedCards.set(character, knownCards.get(character) ?? {
+                  hanzi: character,
+                  pinyin: card.hanzi === character ? card.pinyin ?? "" : "",
+                  meaning: card.hanzi === character ? card.meaning ?? "" : "",
+                })
+              }
+            })
+          })
+          return { ...category, cards: Array.from(normalizedCards.values()) }
+        })
 
         if (localStorage.getItem("basic-one-category-migrated") !== "true") {
           const legacyCards = catalog.aulas ?? []
@@ -193,7 +219,6 @@ export function HanziCatalog({
   }
 
   const handleLibrarySearchChange = (value: string) => {
-    if (!searchTerm.trim() && value.trim()) activeTabBeforeSearchRef.current = activeTab
     setSearchTerm(value)
     if (broadSearchTimerRef.current) clearTimeout(broadSearchTimerRef.current)
     broadSearchControllerRef.current?.abort()
@@ -204,11 +229,10 @@ export function HanziCatalog({
 
     const query = value.trim()
     if (!query) {
-      const previousTab = activeTabBeforeSearchRef.current
-      if (previousTab) setActiveTab(previousTab)
-      activeTabBeforeSearchRef.current = null
-      if (!previousTab || previousTab === "all") void runBroadSearch("")
-      else setBroadSearchLoading(false)
+      setSelectedHSKs([])
+      setSelectedCategoryFilters([])
+      setActiveTab("all")
+      void runBroadSearch("")
       return
     }
 
@@ -262,6 +286,7 @@ export function HanziCatalog({
 
   const handleCustomCategorySearchChange = (categoryId: string, value: string) => {
     setCustomCategorySearch((current) => ({ ...current, [categoryId]: value }))
+    setCustomCategorySelectedIndex((current) => ({ ...current, [categoryId]: 0 }))
     const timer = customSearchTimersRef.current.get(categoryId)
     if (timer) clearTimeout(timer)
     customSearchControllersRef.current.get(categoryId)?.abort()
@@ -282,6 +307,50 @@ export function HanziCatalog({
     }, 140))
   }
 
+  const handleAddCustomCategoryResult = (categoryId: string, entry: HanziCharacterSearchResult) => {
+    addCardToCustomCategory(categoryId, {
+      hanzi: entry.character,
+      pinyin: entry.pinyin.join(", "),
+      meaning: entry.meanings.join("; "),
+    })
+    handleCustomCategorySearchChange(categoryId, "")
+    requestAnimationFrame(() => customCategorySearchInputRefs.current.get(categoryId)?.focus())
+  }
+
+  const handleCustomCategorySearchKeyDown = (
+    categoryId: string,
+    event: React.KeyboardEvent<HTMLInputElement>,
+  ) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    const matches = customCategorySearchResults[categoryId] ?? []
+    const categoryCards = customCategories.find((category) => category.id === categoryId)?.cards ?? []
+    const availableIndices = matches
+      .map((entry, index) => categoryCards.some((card) => card.hanzi === entry.character) ? -1 : index)
+      .filter((index) => index >= 0)
+    if (availableIndices.length === 0) return
+
+    const currentIndex = customCategorySelectedIndex[categoryId] ?? availableIndices[0]
+    const currentPosition = Math.max(0, availableIndices.indexOf(currentIndex))
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault()
+      const direction = event.key === "ArrowDown" ? 1 : -1
+      const nextPosition = (currentPosition + direction + availableIndices.length) % availableIndices.length
+      const nextIndex = availableIndices[nextPosition]
+      setCustomCategorySelectedIndex((current) => ({ ...current, [categoryId]: nextIndex }))
+      requestAnimationFrame(() => {
+        document.getElementById(`category-search-result-${categoryId}-${nextIndex}`)?.scrollIntoView({ block: "nearest" })
+      })
+      return
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault()
+      const selectedIndex = availableIndices[currentPosition]
+      const selected = matches[selectedIndex]
+      if (selected) handleAddCustomCategoryResult(categoryId, selected)
+    }
+  }
+
   const loadMoreCustomCategoryResults = (categoryId: string) => {
     const results = customCategorySearchResults[categoryId] ?? []
     if (!customCategorySearchLoading[categoryId] && customCategorySearchHasMore[categoryId]) {
@@ -293,7 +362,9 @@ export function HanziCatalog({
     const draggedCard = "character" in card
       ? { hanzi: card.character, pinyin: card.pinyin?.join(", ") ?? "", meaning: card.meanings?.join("; ") ?? "" }
       : { hanzi: card.hanzi, pinyin: card.pinyin ?? "", meaning: card.meaning ?? "" }
-    event.dataTransfer.setData("text/plain", JSON.stringify(draggedCard))
+    const isSelected = selectedCards.some((selected) => selected.hanzi === draggedCard.hanzi)
+    const cardsToDrag = isSelected && selectedCards.length > 1 ? selectedCards : [draggedCard]
+    event.dataTransfer.setData("text/plain", JSON.stringify(cardsToDrag))
     event.dataTransfer.effectAllowed = "copy"
   }
 
@@ -307,13 +378,16 @@ export function HanziCatalog({
     event.preventDefault()
     setDragOverCategoryId(null)
     try {
-      const droppedCard = JSON.parse(event.dataTransfer.getData("text/plain")) as { hanzi?: string; pinyin?: string; meaning?: string }
-      if (typeof droppedCard.hanzi !== "string" || !droppedCard.hanzi) return
-      addCardToCustomCategory(categoryId, {
-        hanzi: droppedCard.hanzi,
-        pinyin: typeof droppedCard.pinyin === "string" ? droppedCard.pinyin : "",
-        meaning: typeof droppedCard.meaning === "string" ? droppedCard.meaning : "",
-      })
+      const payload = JSON.parse(event.dataTransfer.getData("text/plain")) as any
+      const droppedCards = Array.isArray(payload) ? payload : [payload]
+      const validCards = droppedCards
+        .filter((card) => typeof card.hanzi === "string" && card.hanzi)
+        .map((card) => ({
+          hanzi: card.hanzi,
+          pinyin: typeof card.pinyin === "string" ? card.pinyin : "",
+          meaning: typeof card.meaning === "string" ? card.meaning : "",
+        }))
+      addCardsToCustomCategory(categoryId, validCards)
     } catch {
       setDragOverCategoryId(null)
     }
@@ -323,13 +397,9 @@ export function HanziCatalog({
     event.preventDefault()
     setDragOverCart(false)
     try {
-      const droppedCard = JSON.parse(event.dataTransfer.getData("text/plain")) as { hanzi?: string; pinyin?: string; meaning?: string }
-      if (typeof droppedCard.hanzi !== "string" || !droppedCard.hanzi) return
-      addCardToFlashcards({
-        hanzi: droppedCard.hanzi,
-        pinyin: typeof droppedCard.pinyin === "string" ? droppedCard.pinyin : "",
-        meaning: typeof droppedCard.meaning === "string" ? droppedCard.meaning : "",
-      })
+      const payload = JSON.parse(event.dataTransfer.getData("text/plain")) as any
+      const droppedCards = Array.isArray(payload) ? payload : [payload]
+      addAllCards(droppedCards.filter((card) => typeof card.hanzi === "string" && card.hanzi))
     } catch {
       setDragOverCart(false)
     }
@@ -340,58 +410,39 @@ export function HanziCatalog({
     localStorage.setItem("customHanziCategories", JSON.stringify(categories))
   }
 
-  // Unique list of every character in the built-in catalog, used to pick cards for a custom category
-  const allCatalogCards = useMemo(() => {
-    const map = new Map<string, any>()
-    Object.values(hanziCatalog)
-      .flat()
-      .forEach((card) => {
-        if (!map.has(card.hanzi)) map.set(card.hanzi, card)
-      })
-    return Array.from(map.values())
-  }, [hanziCatalog])
-
   const openCategoryModal = () => {
     setNewCategoryName("")
-    setCategorySelection([])
-    setCategoryModalSearch("")
     setShowCategoryModal(true)
-  }
-
-  const toggleCategorySelection = (card: any) => {
-    setCategorySelection((prev) =>
-      prev.some((c) => c.hanzi === card.hanzi)
-        ? prev.filter((c) => c.hanzi !== card.hanzi)
-        : [...prev, card],
-    )
   }
 
   const handleCreateCategory = () => {
     const name = newCategoryName.trim()
-    if (!name || categorySelection.length === 0) return
+    if (!name) return
     const newCategory = {
       id: `cat-${Date.now()}`,
       name,
-      cards: categorySelection,
+      cards: [],
     }
     persistCustomCategories([...customCategories, newCategory])
     setShowCategoryModal(false)
-    const newCategoryTab = `custom-${newCategory.id}`
-    if (searchTerm.trim()) {
-      activeTabBeforeSearchRef.current = newCategoryTab
-      setActiveTab("all")
-    } else {
-      setActiveTab(newCategoryTab)
-    }
+    setPrimaryView("categories")
+    setActiveTab(`custom-${newCategory.id}`)
+  }
+
+  const addCardsToCustomCategory = (categoryId: string, cards: any[]) => {
+    const updatedCategories = customCategories.map((category) => {
+      if (category.id !== categoryId) return category
+      const cardMap = new Map(category.cards.map((card) => [card.hanzi, card]))
+      cards.forEach((card) => {
+        if (!cardMap.has(card.hanzi)) cardMap.set(card.hanzi, card)
+      })
+      return { ...category, cards: Array.from(cardMap.values()) }
+    })
+    persistCustomCategories(updatedCategories)
   }
 
   const addCardToCustomCategory = (categoryId: string, card: any) => {
-    const updatedCategories = customCategories.map((category) =>
-      category.id === categoryId && !category.cards.some((existingCard) => existingCard.hanzi === card.hanzi)
-        ? { ...category, cards: [...category.cards, card] }
-        : category,
-    )
-    persistCustomCategories(updatedCategories)
+    addCardsToCustomCategory(categoryId, [card])
   }
 
   const handleDeleteCategory = (id: string) => {
@@ -399,20 +450,9 @@ export function HanziCatalog({
     persistCustomCategories(remaining)
     setCategoryToDelete(null)
     if (activeTab === `custom-${id}`) {
-      setActiveTab("all")
+      setActiveTab(remaining[0] ? `custom-${remaining[0].id}` : "")
     }
   }
-
-  const filteredCategoryModalCards = useMemo(() => {
-    if (!categoryModalSearch) return allCatalogCards
-    const term = categoryModalSearch.toLowerCase()
-    return allCatalogCards.filter(
-      (card) =>
-        card.hanzi.includes(categoryModalSearch) ||
-        card.pinyin.toLowerCase().includes(term) ||
-        card.meaning.toLowerCase().includes(term),
-    )
-  }, [allCatalogCards, categoryModalSearch])
 
   const isAlreadyAdded = (hanzi: string) => {
     // Use existingFlashcards if onRemoveCard is provided, otherwise check against flashcards (from updates)
@@ -428,6 +468,19 @@ export function HanziCatalog({
 
   const removeCardFromCart = (hanzi: string) => {
     setSelectedCards((current) => current.filter((card) => card.hanzi !== hanzi))
+  }
+
+  const toggleCardSelection = (card: any) => {
+    if (isAlreadyAdded(card.hanzi)) return
+    setShiftSelectedCards((current) => current.some((item) => item.hanzi === card.hanzi)
+      ? current.filter((item) => item.hanzi !== card.hanzi)
+      : [...current, card])
+  }
+
+  const addShiftSelectionToList = () => {
+    if (shiftSelectedCards.length === 0) return
+    addAllCards(shiftSelectedCards)
+    setShiftSelectedCards([])
   }
 
   const openCatalogCardDetails = (card: any) => {
@@ -451,6 +504,22 @@ export function HanziCatalog({
     addAllCards(hanziCatalog[category as keyof typeof hanziCatalog])
   }
 
+  const toggleCategoryFilter = (category: string) => {
+    const next = selectedCategoryFilters.includes(category)
+      ? selectedCategoryFilters.filter((item) => item !== category)
+      : [...selectedCategoryFilters, category]
+    setSelectedCategoryFilters(next)
+    setActiveTab(next.length > 0 || selectedHSKs.length > 0 ? "hsk-filter" : "all")
+  }
+
+  const toggleHSKFilter = (level: string, checked: boolean) => {
+    const next = checked
+      ? [...selectedHSKs, level]
+      : selectedHSKs.filter((item) => item !== level)
+    setSelectedHSKs(next)
+    setActiveTab(next.length > 0 || selectedCategoryFilters.length > 0 ? "hsk-filter" : "all")
+  }
+
   // Renamed from handleAddCards to handleAddToFlashcards based on updates
   const handleAddToFlashcards = () => {
     if (selectedCards.length > 0) {
@@ -464,15 +533,21 @@ export function HanziCatalog({
   }
 
   const selectedHanziCards = useMemo(() => {
-    const levels = selectedHSKs.length > 0 ? selectedHSKs : ["hsk1", "hsk2", "hsk3", "hsk4", "hsk5", "hsk6"]
+    const filters = selectedCategoryFilters.length > 0 ? selectedCategoryFilters : selectedHSKs
     const uniqueCards = new Map<string, any>()
-    levels.forEach((level) => {
-      ;(hanziCatalog[level as keyof typeof hanziCatalog] ?? []).forEach((card) => {
+    filters.forEach((filter) => {
+      ;(hanziCatalog[filter as keyof typeof hanziCatalog] ?? []).forEach((card) => {
         if (!uniqueCards.has(card.hanzi)) uniqueCards.set(card.hanzi, card)
       })
     })
-    return Array.from(uniqueCards.values())
-  }, [hanziCatalog, selectedHSKs])
+
+    const cards = Array.from(uniqueCards.values())
+    if (selectedHSKs.length === 0 || selectedCategoryFilters.length === 0) return cards
+    const allowedHanzi = new Set(
+      selectedHSKs.flatMap((level) => (hanziCatalog[level as keyof typeof hanziCatalog] ?? []).map((card) => card.hanzi)),
+    )
+    return cards.filter((card) => allowedHanzi.has(card.hanzi))
+  }, [hanziCatalog, selectedHSKs, selectedCategoryFilters])
 
   const filterCards = (cards: any[]) => {
     if (!searchTerm) return cards
@@ -489,6 +564,7 @@ export function HanziCatalog({
       {filterCards(cards).map((card) => {
         const alreadyAdded = isAlreadyAdded(card.hanzi)
         const inCart = selectedCards.some((item) => item.hanzi === card.hanzi)
+        const isShiftSelected = shiftSelectedCards.some((item) => item.hanzi === card.hanzi)
         return (
           <article
             key={card.hanzi}
@@ -499,36 +575,36 @@ export function HanziCatalog({
                   setDragOverCart(false)
                 }}
             className={cn(
-              "group flex h-full flex-col rounded-lg border-2 bg-card p-3 transition-shadow hover:shadow-lg",
+              "group flex h-44 flex-col rounded-lg border-2 bg-card p-3 transition-shadow hover:shadow-lg",
               alreadyAdded ? "border-green-500/60" : "border-border hover:border-primary/50",
+              inCart && "border-primary ring-1 ring-primary/30",
+              isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30",
             )}
           >
             <button
               type="button"
-              onClick={() => openCatalogCardDetails(card)}
-              aria-label={`Ver detalhes de ${card.hanzi}`}
-              className="w-full scroll-mt-64 rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={(event) => event.shiftKey ? toggleCardSelection(card) : openCatalogCardDetails(card)}
+              aria-label={`Ver detalhes de ${card.hanzi}. Segure Shift e clique para selecionar`}
+              className="flex min-h-0 w-full flex-1 flex-col items-center justify-center scroll-mt-64 rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="mb-2 block text-4xl" lang="zh">{card.hanzi}</span>
               <span className="block text-sm text-muted-foreground">
                 {card.pinyin.trim() || "Leitura não cadastrada"}
               </span>
-              <span className="mt-1 block text-balance text-xs text-muted-foreground">
-                {card.meaning.trim() || "Significado não cadastrado"}
-              </span>
-              <span className="mt-2 block text-xs text-primary">Ver detalhes</span>
+                  <span className="mt-2 block text-xs text-primary">Ver detalhes</span>
+
             </button>
             <Button
               type="button"
               size="sm"
               variant={alreadyAdded || inCart ? "secondary" : "default"}
               disabled={alreadyAdded}
-              aria-label={alreadyAdded ? `${card.hanzi} já adicionado aos flashcards` : inCart ? `Remover ${card.hanzi} da seleção` : `Adicionar ${card.hanzi}`}
+              aria-label={alreadyAdded ? `${card.hanzi} já adicionado aos flashcards` : inCart ? `Remover ${card.hanzi} da seleção` : `Selecionar ${card.hanzi}`}
               onClick={() => inCart ? removeCardFromCart(card.hanzi) : addCardToFlashcards(card)}
               className="group mt-auto w-full justify-center"
             >
               {alreadyAdded ? <Check data-icon="inline-start" /> : inCart ? <><Check data-icon="inline-start" className="group-hover:hidden group-focus-visible:hidden" /><X data-icon="inline-start" className="hidden group-hover:inline group-focus-visible:inline" /></> : <Plus data-icon="inline-start" />}
-              {alreadyAdded ? "Adicionado" : inCart ? <><span className="group-hover:hidden group-focus-visible:hidden">Adicionado</span><span className="hidden group-hover:inline group-focus-visible:inline">Remover</span></> : "Adicionar"}
+              {alreadyAdded ? "Adicionado" : inCart ? <><span className="group-hover:hidden group-focus-visible:hidden">Adicionado</span><span className="hidden group-hover:inline group-focus-visible:inline">Remover</span></> : "Selecionar"}
             </Button>
           </article>
         )
@@ -547,6 +623,7 @@ export function HanziCatalog({
           {broadResults.map((entry) => {
             const alreadyAdded = isAlreadyAdded(entry.character)
             const inCart = selectedCards.some((item) => item.hanzi === entry.character)
+            const isShiftSelected = shiftSelectedCards.some((item) => item.hanzi === entry.character)
             const card = { hanzi: entry.character, pinyin: entry.pinyin.join(", "), meaning: entry.meanings.join("; ") }
             return (
               <article
@@ -557,30 +634,30 @@ export function HanziCatalog({
                   setDragOverCategoryId(null)
                   setDragOverCart(false)
                 }}
-                className="flex h-full flex-col rounded-lg border-2 border-border bg-card p-3 transition-all hover:border-primary/50 hover:shadow-lg"
+                className={cn("flex h-44 flex-col rounded-lg border-2 border-border bg-card p-3 transition-all hover:border-primary/50 hover:shadow-lg", inCart && "border-primary ring-1 ring-primary/30", isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30")}
               >
                 <button
                   type="button"
-                  onClick={() => setSelectedBroadHanzi(entry)}
-                  className="w-full scroll-mt-64 rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={(event) => event.shiftKey ? toggleCardSelection(card) : setSelectedBroadHanzi(entry)}
+                  className="flex min-h-0 w-full flex-1 flex-col items-center justify-center scroll-mt-64 rounded-md p-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={`Ver detalhes de ${entry.character}`}
                 >
                   <span className="mb-2 block text-4xl" lang="zh">{entry.character}</span>
                   <span className="block text-sm text-muted-foreground">{entry.pinyin[0] ?? "Leitura não cadastrada"}</span>
-                  <span className="mt-1 block text-balance text-xs text-muted-foreground">{entry.meanings[0] ?? "Significado não cadastrado"}</span>
-                  <span className="mt-2 block text-xs text-primary">Ver detalhes</span>
+              <span className="mt-2 block text-xs text-primary">Ver detalhes</span>
+
                 </button>
                 <Button
                   type="button"
                   size="sm"
                   variant={alreadyAdded || inCart ? "secondary" : "default"}
                   disabled={alreadyAdded}
-                  aria-label={alreadyAdded ? `${entry.character} já adicionado aos flashcards` : inCart ? `Remover ${entry.character} da seleção` : `Adicionar ${entry.character}`}
+                  aria-label={alreadyAdded ? `${entry.character} já adicionado aos flashcards` : inCart ? `Remover ${entry.character} da seleção` : `Selecionar ${entry.character}`}
                   onClick={() => inCart ? removeCardFromCart(entry.character) : addCardToFlashcards(card)}
                   className="group mt-auto w-full justify-center"
                 >
                   {alreadyAdded ? <Check data-icon="inline-start" /> : inCart ? <><Check data-icon="inline-start" className="group-hover:hidden group-focus-visible:hidden" /><X data-icon="inline-start" className="hidden group-hover:inline group-focus-visible:inline" /></> : <Plus data-icon="inline-start" />}
-                  {alreadyAdded ? "Adicionado" : inCart ? <><span className="group-hover:hidden group-focus-visible:hidden">Adicionado</span><span className="hidden group-hover:inline group-focus-visible:inline">Remover</span></> : "Adicionar"}
+                  {alreadyAdded ? "Adicionado" : inCart ? <><span className="group-hover:hidden group-focus-visible:hidden">Adicionado</span><span className="hidden group-hover:inline group-focus-visible:inline">Remover</span></> : "Selecionar"}
                 </Button>
               </article>
             )
@@ -610,30 +687,48 @@ export function HanziCatalog({
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6">
+      <main className="container mx-auto px-4 py-6 pb-28 lg:pb-6">
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
           <section className="min-w-0">
+            <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Seções da biblioteca">
+              <Button
+                type="button"
+                aria-pressed={primaryView === "library"}
+                variant={primaryView === "library" ? "default" : "outline"}
+                onClick={() => {
+                  setPrimaryView("library")
+                  setActiveTab("all")
+                }}
+              >
+                Biblioteca completa
+              </Button>
+              <Button
+                type="button"
+                aria-pressed={primaryView === "categories"}
+                variant={primaryView === "categories" ? "default" : "outline"}
+                onClick={() => {
+                  setPrimaryView("categories")
+                  setActiveTab("")
+                }}
+              >
+                Categorias criadas
+              </Button>
+            </div>
         <Tabs
           value={activeTab}
           onValueChange={(value) => {
-            if (searchTerm.trim()) {
-              activeTabBeforeSearchRef.current = value
-              setActiveTab("all")
-            } else {
-              setActiveTab(value)
-            }
+            setActiveTab(value)
           }}
         >
           <div className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            {primaryView === "library" && <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-2xl font-bold">Explore a biblioteca</h2>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
-                    variant={activeTab === "hsk-filter" ? "secondary" : "outline"}
+                    variant={selectedHSKs.length > 0 ? "secondary" : "outline"}
                     className="rounded-full"
-                    onClick={() => setActiveTab("hsk-filter")}
                   >
                     <ListFilter data-icon="inline-start" />
                     HSK{selectedHSKs.length > 0 ? ` · ${selectedHSKs.length}` : ""}
@@ -646,12 +741,7 @@ export function HanziCatalog({
                       <label key={level} className="flex cursor-pointer items-center gap-2 text-sm">
                         <Checkbox
                           checked={selectedHSKs.includes(level)}
-                          onCheckedChange={(checked) => {
-                            setSelectedHSKs((current) => checked
-                              ? [...current, level]
-                              : current.filter((selected) => selected !== level))
-                            setActiveTab("hsk-filter")
-                          }}
+                          onCheckedChange={(checked) => toggleHSKFilter(level, checked === true)}
                         />
                         HSK {index + 1}
                       </label>
@@ -659,126 +749,71 @@ export function HanziCatalog({
                   </div>
                 </PopoverContent>
               </Popover>
-            </div>
+            </div>}
             <div className="w-full">
               <div>
-                <div className="pb-2">
-                  <TabsList className="flex h-auto w-full flex-wrap justify-start gap-2 bg-transparent p-0">
-                    <TabsTrigger value="all" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Todos
-                    </TabsTrigger>
-                    <TabsTrigger value="numbers" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Números
-                    </TabsTrigger>
-                    <TabsTrigger value="colors" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Cores
-                    </TabsTrigger>
-                    <TabsTrigger value="family" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Família
-                    </TabsTrigger>
-                    <TabsTrigger value="food" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Comida
-                    </TabsTrigger>
-                    <TabsTrigger value="animals" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Animais
-                    </TabsTrigger>
-                    <TabsTrigger value="verbs" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Verbos
-                    </TabsTrigger>
-                    <TabsTrigger value="adjectives" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Adjetivos
-                    </TabsTrigger>
-                    <TabsTrigger value="places" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Lugares
-                    </TabsTrigger>
-                    <TabsTrigger value="professions" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Profissões
-                    </TabsTrigger>
-                    <TabsTrigger value="time" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Tempo
-                    </TabsTrigger>
-                    <TabsTrigger value="weather" className="w-auto flex-none whitespace-nowrap rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
-                      Clima
-                    </TabsTrigger>
-                  </TabsList>
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-3 px-1">
-                  <div>
-                    <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                      Minhas Categorias
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">Arraste um hanzi para uma categoria ou para a sua seleção.</p>
+                {primaryView === "library" && <section className="pb-2" aria-label="Filtros por tema">
+                  <h3 className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Filtros</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      ["numbers", "Números"], ["colors", "Cores"], ["family", "Família"], ["food", "Comida"],
+                      ["animals", "Animais"], ["verbs", "Verbos"], ["adjectives", "Adjetivos"], ["places", "Lugares"],
+                      ["professions", "Profissões"], ["time", "Tempo"], ["weather", "Clima"],
+                    ].map(([category, label]) => {
+                      const active = selectedCategoryFilters.includes(category)
+                      return (
+                        <Button
+                          key={category}
+                          type="button"
+                          size="sm"
+                          variant={active ? "default" : "outline"}
+                          aria-pressed={active}
+                          onClick={() => toggleCategoryFilter(category)}
+                          className="rounded-full"
+                        >
+                          {label}
+                        </Button>
+                      )
+                    })}
                   </div>
-                  <Button variant="ghost" size="sm" onClick={openCategoryModal} className="shrink-0 px-2">
-                    <FolderPlus className="mr-1 h-4 w-4" />
-                    Criar
-                  </Button>
-                </div>
-                {customCategories.length > 0 ? (
-                  <TabsList className="mt-2 flex h-auto w-full flex-wrap justify-start gap-2 bg-transparent p-0">
-                    {customCategories.map((category) => (
-                      <TabsTrigger
-                        key={category.id}
-                        value={`custom-${category.id}`}
-                        onDragOver={(event) => handleCategoryDragOver(event, category.id)}
-                        onDrop={(event) => handleCategoryDrop(event, category.id)}
-                        className={cn(
-                          "w-auto flex-none gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
-                          dragOverCategoryId === category.id && "bg-primary/15 ring-2 ring-primary",
-                        )}
-                        aria-label={`${category.name}, soltar hanzi para adicionar`}
-                      >
-                        <span>{category.name}</span>
-                        <Badge variant="secondary" className="px-1.5 py-0 text-xs">{category.cards.length}</Badge>
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                ) : (
-                  <p className="px-1 pt-1 text-xs text-muted-foreground">Nenhuma categoria criada ainda.</p>
-                )}
-                {/* Custom categories - desktop */}
-                <div className="hidden">
-                  <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                        Minhas Categorias
-                      </h3>
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={openCategoryModal} className="shrink-0 px-2">
-                      <FolderPlus className="mr-1 h-4 w-4" />
-                      Criar
-                    </Button>
-                  </div>
-                  {customCategories.length > 0 ? (
-                    <p className="px-1 pb-2 text-xs text-muted-foreground">Arraste um hanzi até uma categoria para adicioná-lo.</p>
-                  ) : null}
-                  {customCategories.length > 0 ? (
-                    <TabsList className="flex flex-col h-auto w-full gap-1 bg-transparent p-0">
+                </section>}
+                {primaryView === "categories" && <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {customCategories.length > 0 && (
+                    <TabsList className="flex h-auto w-auto flex-wrap justify-start gap-2 bg-transparent p-0">
                       {customCategories.map((category) => (
                         <TabsTrigger
                           key={category.id}
                           value={`custom-${category.id}`}
                           onDragOver={(event) => handleCategoryDragOver(event, category.id)}
                           onDrop={(event) => handleCategoryDrop(event, category.id)}
-                          className={cn("w-full justify-start gap-2", dragOverCategoryId === category.id && "bg-primary/15 ring-2 ring-primary")}
-                          aria-label={`${category.name}, soltar hanzi para adicionar`}
+                          className={cn(
+                            "w-auto flex-none gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 hover:bg-muted data-[state=active]:bg-primary data-[state=active]:text-primary-foreground",
+                            dragOverCategoryId === category.id && "bg-primary/15 ring-2 ring-primary",
+                          )}
+                          aria-label={category.name}
                         >
-                          <span className="truncate">{category.name}</span>
-                          <Badge variant="secondary" className="ml-auto shrink-0 px-1.5 py-0 text-xs">{category.cards.length}</Badge>
+                          <span>{category.name}</span>
+                          <Badge variant="secondary" className="px-1.5 py-0 text-xs">{category.cards.length}</Badge>
                         </TabsTrigger>
                       ))}
                     </TabsList>
-                  ) : (
-                    <p className="text-xs text-muted-foreground px-1 mb-2">
-                      Nenhuma categoria criada ainda.
-                    </p>
                   )}
-                </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={openCategoryModal}
+                    className="rounded-full"
+                  >
+                    <FolderPlus data-icon="inline-start" />
+                    Nova categoria
+                  </Button>
+                </div>}
 
                 {/* Desktop sidebar - modified from existing */}
                 <TabsList className="hidden">
                   <TabsTrigger value="all" className="w-full justify-start">
-                    Todos
+                    Biblioteca completa
                   </TabsTrigger>
                   <TabsTrigger value="hsk1" className="w-full justify-start">
                     HSK 1
@@ -836,19 +871,32 @@ export function HanziCatalog({
               </div>
             </div>
 
-            <div className="relative">
+            {primaryView === "library" && <div className="relative">
               <label htmlFor="hanzi-catalog-search" className="sr-only">
                 Pesquisar por hanzi, pinyin ou significado
               </label>
               <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input
+              <PinyinToneInput
                 id="hanzi-catalog-search"
+                trackNeutralToneForSearch
                 placeholder="Buscar por hanzi, pinyin ou significado..."
                 value={searchTerm}
-                onChange={(event) => handleLibrarySearchChange(event.target.value)}
-                className="pl-10"
+                onValueChange={handleLibrarySearchChange}
+                className={cn("pl-10", searchTerm && "pr-10")}
               />
-            </div>
+              {searchTerm && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleLibrarySearchChange("")}
+                  aria-label="Limpar pesquisa e voltar à biblioteca completa"
+                  className="absolute right-1 top-1/2 size-8 -translate-y-1/2"
+                >
+                  <X />
+                </Button>
+              )}
+            </div>}
 
             <div className="w-full">
               <TabsContent value="hsk-filter" className="space-y-4 mt-0">
@@ -920,20 +968,47 @@ export function HanziCatalog({
                     </div>
                   </div>
 
-                  <section className="flex flex-col gap-3 rounded-lg border border-border p-4" aria-label={`Adicionar hanzi à categoria ${category.name}`}>
-                    <div>
-                      <h3 className="font-semibold">Adicionar da biblioteca</h3>
-                      <p className="text-sm text-muted-foreground">Pesquise por hanzi, pinyin ou significado.</p>
-                    </div>
+                  <Accordion type="single" collapsible className="rounded-lg border px-4">
+                    <AccordionItem value={`add-library-${category.id}`} className="border-b-0">
+                      <AccordionTrigger className="py-4 hover:no-underline">
+                        <span>
+                          <span className="block font-semibold">Adicionar da biblioteca</span>
+                          <span className="mt-1 block text-sm font-normal text-muted-foreground">
+                            Pesquise por hanzi, pinyin ou significado.
+                          </span>
+                        </span>
+                      </AccordionTrigger>
+                      <AccordionContent className="pb-4">
+                        <div className="flex flex-col gap-3" aria-label={`Adicionar hanzi à categoria ${category.name}`}>
                     <div className="relative">
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                      <Input
+                      <PinyinToneInput
+                        ref={(input) => {
+                          if (input) customCategorySearchInputRefs.current.set(category.id, input)
+                          else customCategorySearchInputRefs.current.delete(category.id)
+                        }}
+                        trackNeutralToneForSearch
                         aria-label={`Buscar hanzi para adicionar à categoria ${category.name}`}
+                        aria-controls={customCategorySearchResults[category.id]?.length ? `category-search-results-${category.id}` : undefined}
+                        aria-activedescendant={customCategorySearchResults[category.id]?.length ? `category-search-result-${category.id}-${customCategorySelectedIndex[category.id] ?? 0}` : undefined}
                         placeholder="Buscar na biblioteca..."
                         value={customCategorySearch[category.id] ?? ""}
-                        onChange={(event) => handleCustomCategorySearchChange(category.id, event.target.value)}
-                        className="pl-10"
+                        onValueChange={(value) => handleCustomCategorySearchChange(category.id, value)}
+                        onKeyDown={(event) => handleCustomCategorySearchKeyDown(category.id, event)}
+                        className={cn("pl-10", customCategorySearch[category.id] && "pr-10")}
                       />
+                      {customCategorySearch[category.id] && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleCustomCategorySearchChange(category.id, "")}
+                          aria-label={`Limpar busca da categoria ${category.name}`}
+                          className="absolute right-1 top-1/2 size-8 -translate-y-1/2"
+                        >
+                          <X aria-hidden="true" />
+                        </Button>
+                      )}
                     </div>
                     {(() => {
                       const query = (customCategorySearch[category.id] ?? "").trim()
@@ -951,33 +1026,36 @@ export function HanziCatalog({
 
                       return (
                         <div className="flex flex-col gap-3">
-                          <div className="max-h-80 overflow-y-auto rounded-md border border-border divide-y divide-border">
-                            {matches.map((entry) => {
+                          <div
+                            id={`category-search-results-${category.id}`}
+                            role="listbox"
+                            aria-label={`Resultados para a categoria ${category.name}`}
+                            className="max-h-80 overflow-y-auto rounded-md border border-border divide-y divide-border"
+                          >
+                            {matches.map((entry, index) => {
                               const alreadyInCategory = category.cards.some((item) => item.hanzi === entry.character)
-                              const card = {
-                                hanzi: entry.character,
-                                pinyin: entry.pinyin.join(", "),
-                                meaning: entry.meanings.join("; "),
-                              }
                               return (
                                 <div
                                   key={entry.character}
+                                  id={`category-search-result-${category.id}-${index}`}
+                                  role="option"
+                                  aria-selected={(customCategorySelectedIndex[category.id] ?? 0) === index}
                                   draggable
                                   onDragStart={(event) => handleCardDragStart(event, entry)}
                                   onDragEnd={() => {
                   setDragOverCategoryId(null)
                   setDragOverCart(false)
                 }}
-                                  className="flex items-center justify-between gap-3 p-3 cursor-grab active:cursor-grabbing"
+                                  className={cn(
+                                    "flex items-center justify-between gap-3 p-3 cursor-grab active:cursor-grabbing",
+                                    (customCategorySelectedIndex[category.id] ?? 0) === index && "bg-accent",
+                                  )}
                                 >
                                   <div className="flex min-w-0 items-center gap-3">
                                     <span className="text-2xl" lang="zh">{entry.character}</span>
                                     <span className="min-w-0">
                                       <span className="block text-sm font-medium">
                                         {entry.pinyin[0] ?? "Leitura não cadastrada"}
-                                      </span>
-                                      <span className="block truncate text-xs text-muted-foreground">
-                                        {entry.meanings[0] ?? "Significado não cadastrado"}
                                       </span>
                                     </span>
                                   </div>
@@ -986,7 +1064,7 @@ export function HanziCatalog({
                                     size="sm"
                                     variant={alreadyInCategory ? "secondary" : "outline"}
                                     disabled={alreadyInCategory}
-                                    onClick={() => addCardToCustomCategory(category.id, card)}
+                                    onClick={() => handleAddCustomCategoryResult(category.id, entry)}
                                   >
                                     {alreadyInCategory ? <Check className="mr-1 h-4 w-4" /> : <Plus className="mr-1 h-4 w-4" />}
                                     {alreadyInCategory ? "Adicionado" : "Adicionar"}
@@ -1011,11 +1089,19 @@ export function HanziCatalog({
                         </div>
                       )
                     })()}
-                  </section>
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
 
                   {renderCardGrid(category.cards)}
                 </TabsContent>
               ))}
+              {primaryView === "categories" && customCategories.length > 0 && !activeTab.startsWith("custom-") && (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Selecione uma categoria acima para ver os hanzis.
+                </p>
+              )}
             </div>
           </div>
         </Tabs>
@@ -1071,6 +1157,32 @@ export function HanziCatalog({
           </aside>
         </div>
       </main>
+
+      {shiftSelectedCards.length > 0 && (
+        <div className="fixed inset-x-0 bottom-5 z-50 hidden justify-center px-4 lg:flex">
+          <div className="flex w-full max-w-xl items-center justify-between gap-6 rounded-2xl border bg-background/95 px-5 py-3 shadow-xl backdrop-blur supports-[backdrop-filter]:bg-background/85">
+            <p aria-live="polite" className="text-sm font-medium">
+              {shiftSelectedCards.length} {shiftSelectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
+            </p>
+            <Button type="button" onClick={addShiftSelectionToList}>
+              <Plus data-icon="inline-start" />
+              Adicionar à lista
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-3 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-3">
+          <p aria-live="polite" className="min-w-0 flex-1 text-sm font-medium">
+            {shiftSelectedCards.length} {shiftSelectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
+          </p>
+          <Button type="button" onClick={addShiftSelectionToList} disabled={shiftSelectedCards.length === 0} className="shrink-0">
+            <Plus data-icon="inline-start" />
+            Adicionar à lista
+          </Button>
+        </div>
+      </footer>
 
       {/* Create custom category modal */}
       {selectedBroadHanzi && (
@@ -1140,101 +1252,49 @@ export function HanziCatalog({
         </div>
       )}
 
-      {showCategoryModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-card border-2 border-border rounded-xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
-            <div className="p-6 border-b border-border">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <FolderPlus className="h-5 w-5 text-primary" />
-                  <h3 className="text-xl font-bold">Nova Categoria</h3>
-                </div>
-                <button
-                  onClick={() => setShowCategoryModal(false)}
-                  className="text-muted-foreground hover:text-foreground transition-colors"
-                  aria-label="Fechar"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <label className="text-sm font-medium mb-1.5 block" htmlFor="category-name">
+      <Dialog open={showCategoryModal} onOpenChange={setShowCategoryModal}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <div className="flex items-center justify-between gap-4">
+              <DialogTitle>Nova categoria</DialogTitle>
+              <DialogClose asChild>
+                <Button type="button" variant="ghost" size="icon" aria-label="Fechar">
+                  <X />
+                </Button>
+              </DialogClose>
+            </div>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              handleCreateCategory()
+            }}
+            className="flex flex-col gap-4"
+          >
+            <div className="flex flex-col gap-2">
+              <label htmlFor="category-name" className="text-sm font-medium">
                 Nome da categoria
               </label>
               <Input
                 id="category-name"
-                placeholder="Ex.: Meu vocabulário, Revisão da prova..."
+                placeholder="Ex.: Vocabulário de viagem"
                 value={newCategoryName}
-                onChange={(e) => setNewCategoryName(e.target.value)}
-                className="mb-4"
+                onChange={(event) => setNewCategoryName(event.target.value)}
+                autoFocus
               />
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-medium" htmlFor="category-search">
-                  Selecione os caracteres
-                </label>
-                <Badge variant="secondary">{categorySelection.length} selecionados</Badge>
-              </div>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="category-search"
-                  placeholder="Buscar por hanzi, pinyin ou significado..."
-                  value={categoryModalSearch}
-                  onChange={(e) => setCategoryModalSearch(e.target.value)}
-                  className="pl-10"
-                />
-              </div>
             </div>
-
-            <div className="flex-1 overflow-y-auto p-6">
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
-                {filteredCategoryModalCards.map((card) => {
-                  const isSelected = categorySelection.some((c) => c.hanzi === card.hanzi)
-                  return (
-                    <button
-                      key={card.hanzi}
-                      onClick={() => toggleCategorySelection(card)}
-                      className={`relative p-2 border-2 rounded-lg transition-all text-center ${
-                        isSelected
-                          ? "border-primary bg-primary/10 shadow-sm"
-                          : "border-border bg-card hover:border-primary/50"
-                      }`}
-                    >
-                      {isSelected && (
-                        <div className="absolute top-1 right-1 rounded-full bg-primary text-primary-foreground p-0.5">
-                          <Check className="h-3 w-3" />
-                        </div>
-                      )}
-                      <div className="text-2xl">{card.hanzi}</div>
-                      <div className="text-xs text-muted-foreground truncate">
-                        {card.pinyin || "Leitura não cadastrada"}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-              {filteredCategoryModalCards.length === 0 && (
-                <p className="text-center text-sm text-muted-foreground py-8">
-                  Nenhum caractere encontrado para a busca.
-                </p>
-              )}
-            </div>
-
-            <div className="p-6 border-t border-border flex gap-3">
-              <Button variant="outline" onClick={() => setShowCategoryModal(false)} className="flex-1 bg-transparent">
-                Cancelar
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">Cancelar</Button>
+              </DialogClose>
+              <Button type="submit" disabled={!newCategoryName.trim()}>
+                <FolderPlus data-icon="inline-start" />
+                Criar categoria
               </Button>
-              <Button
-                onClick={handleCreateCategory}
-                disabled={!newCategoryName.trim() || categorySelection.length === 0}
-                className="flex-1"
-              >
-                <FolderPlus className="h-4 w-4 mr-2" />
-                Criar Categoria
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Delete custom category confirmation */}
       {categoryToDelete && (

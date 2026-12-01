@@ -5,8 +5,20 @@ import { Home, RefreshCw, Download } from "lucide-react"
 import html2canvas from "html2canvas"
 import { useRef, useState } from "react"
 
+interface ResultsCard {
+  hanzi: string
+  pinyin?: string
+  meaning?: string
+}
+
+interface StudyResults {
+  correct: ResultsCard[]
+  incorrect: ResultsCard[]
+  unstudied?: ResultsCard[]
+}
+
 interface ResultsScreenProps {
-  results: { correct: any[]; incorrect: any[]; unstudied?: any[] }
+  results: StudyResults
   onRestart: () => void
   onRestartErrors: () => void
   onHome: () => void
@@ -19,7 +31,8 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
 
   const studiedTotal = results.correct.length + results.incorrect.length
   const percentage = studiedTotal > 0 ? Math.round((results.correct.length / studiedTotal) * 100) : 0
-  const hasUnstudied = results.unstudied && results.unstudied.length > 0
+  const unstudied = results.unstudied ?? []
+  const hasUnstudied = unstudied.length > 0
   const hasErrors = results.incorrect.length > 0
 
   const handleStudyAgain = () => {
@@ -57,12 +70,12 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
             <div style="font-size: 60px; font-weight: bold; color: ${isDark ? "#60a5fa" : "#3b82f6"}; margin-bottom: 16px;">${percentage}%</div>
             <p style="font-size: 20px; color: ${isDark ? "#a3a3a3" : "#737373"};">
               ${results.correct.length} de ${studiedTotal} corretos
-              ${hasUnstudied ? `<br/>(${results.unstudied.length} não estudados)` : ""}
+              ${hasUnstudied ? `<br/>(${unstudied.length} não estudados)` : ""}
             </p>
           </div>
         `
 
-        const generateCardHTML = (card: any) => `
+        const generateCardHTML = (card: ResultsCard) => `
           <div style="display: flex; align-items: center; gap: 12px; padding: 8px; background-color: ${isDark ? "#262626" : "#ffffff"}; border-radius: 4px; margin-bottom: 8px;">
             <div style="font-size: 24px;">${card.hanzi}</div>
             <div style="font-size: 14px;">
@@ -108,10 +121,10 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
           ? `
           <div style="float: left; width: ${columnWidth}; margin-left: 12px;">
             <h3 style="font-size: 20px; font-weight: 600; color: ${isDark ? "#a3a3a3" : "#737373"}; margin-bottom: 12px;">
-              – Não Estudados (${results.unstudied.length})
+              – Não Estudados (${unstudied.length})
             </h3>
             <div style="border: 1px solid ${isDark ? "#404040" : "#e5e5e5"}; border-radius: 8px; padding: 16px; background-color: ${isDark ? "#1c1c1c" : "#f9f9f9"};">
-              ${results.unstudied.map(generateCardHTML).join("")}
+              ${unstudied.map(generateCardHTML).join("")}
             </div>
           </div>
         `
@@ -165,7 +178,7 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
                 }}
                 className="w-full h-12"
               >
-                Estudar Todos os Hanzis ({studiedTotal + (results.unstudied?.length || 0)})
+                Estudar Todos os Hanzis ({studiedTotal + unstudied.length})
               </Button>
               <Button
                 onClick={() => {
@@ -194,7 +207,7 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
               {results.correct.length} de {studiedTotal} corretos
               {hasUnstudied && (
                 <>
-                  <br />({results.unstudied.length} não estudados)
+                  <br />({unstudied.length} não estudados)
                 </>
               )}
             </p>
@@ -210,7 +223,7 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
                 {results.correct.length === 0 ? (
                   <div className="text-center text-muted-foreground py-8">Nenhum acerto ainda</div>
                 ) : (
-                  results.correct.map((card: any, index: number) => (
+                  results.correct.map((card, index) => (
                     <div key={index} className="flex items-center gap-3 p-2 bg-background rounded">
                       <div className="text-2xl">{card.hanzi}</div>
                       <div className="text-sm">
@@ -234,7 +247,7 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
                 {results.incorrect.length === 0 ? (
                   <div className="text-center text-muted-foreground py-8">Parabéns! Nenhum erro!</div>
                 ) : (
-                  results.incorrect.map((card: any, index: number) => (
+                  results.incorrect.map((card, index) => (
                     <div key={index} className="flex items-center gap-3 p-2 bg-background rounded">
                       <div className="text-2xl">{card.hanzi}</div>
                       <div className="text-sm">
@@ -252,10 +265,10 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
             {hasUnstudied && (
               <div className="space-y-3">
                 <h3 className="text-xl font-semibold text-muted-foreground">
-                  – Não Estudados ({results.unstudied.length})
+                  – Não Estudados ({unstudied.length})
                 </h3>
                 <div className="border border-border rounded-lg p-4 space-y-2 max-h-96 overflow-y-auto">
-                  {results.unstudied.map((card: any, index: number) => (
+                  {unstudied.map((card, index) => (
                     <div key={index} className="flex items-center gap-3 p-2 bg-background rounded">
                       <div className="text-2xl">{card.hanzi}</div>
                       <div className="text-sm">

@@ -2,7 +2,7 @@ import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
-function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
+function Input({ className, type, onKeyDown, ...props }: React.ComponentProps<'input'>) {
   return (
     <input
       type={type}
@@ -14,6 +14,14 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
         className,
       )}
       {...props}
+      onKeyDown={(event) => {
+        onKeyDown?.(event)
+        if (event.key !== 'Escape') return
+        const input = event.currentTarget
+        const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        valueSetter?.call(input, '')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+      }}
     />
   )
 }

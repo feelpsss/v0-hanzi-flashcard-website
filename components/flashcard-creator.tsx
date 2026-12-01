@@ -3,6 +3,7 @@
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import { ArrowLeft, Plus, Trash2, RotateCw } from "lucide-react"
 
 interface FlashcardCreatorProps {
@@ -26,7 +27,7 @@ export function FlashcardCreator({ flashcards, onSave, onBack, onClearAll, onSta
     setNewCard({ ...newCard, hanzi: value })
     const requestId = ++suggestionRequestRef.current
 
-    if (!/^[a-zA-Z]+$/.test(value)) {
+    if (!/^[a-zA-ZüÜvV1-5]+$/.test(value)) {
       setShowSuggestions(false)
       return
     }
@@ -130,10 +131,10 @@ export function FlashcardCreator({ flashcards, onSave, onBack, onClearAll, onSta
             <div className="space-y-3">
               <div className="relative">
                 <label className="text-sm font-medium mb-1 block">Hanzi *</label>
-                <Input
+                <PinyinToneInput
                   placeholder="Digite pinyin: ex. ni, hao"
                   value={newCard.hanzi}
-                  onChange={(e) => handleHanziInput(e.target.value)}
+                  onValueChange={handleHanziInput}
                   onKeyDown={(e) => {
                     if (showSuggestions && suggestions.length > 0) {
                       if (e.key === "ArrowDown") {

@@ -5,11 +5,13 @@ import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus } from "lucide-react"
+import { PinyinToneInput } from "@/components/pinyin-tone-input"
+import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
+import { MobileHomeActions } from "@/components/mobile-home-actions"
 
 export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
@@ -23,7 +25,9 @@ export default function HomePage() {
   const [hasSearchedHanzi, setHasSearchedHanzi] = useState(false)
   const [hanziSearchError, setHanziSearchError] = useState("")
   const [hasMoreHanziSearchResults, setHasMoreHanziSearchResults] = useState(false)
+  const [isHanziSearchDropdownOpen, setIsHanziSearchDropdownOpen] = useState(false)
   const [addSource, setAddSource] = useState<"library" | "category" | null>(null)
+  const homeSearchDropdownRef = useRef<HTMLDivElement>(null)
   const homeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
@@ -71,6 +75,19 @@ export default function HomePage() {
     if (homeSearchTimerRef.current) clearTimeout(homeSearchTimerRef.current)
     homeSearchControllerRef.current?.abort()
   }, [])
+
+  useEffect(() => {
+    if (!isHanziSearchDropdownOpen) return
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!homeSearchDropdownRef.current?.contains(event.target as Node)) {
+        setIsHanziSearchDropdownOpen(false)
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown)
+    return () => document.removeEventListener("pointerdown", handlePointerDown)
+  }, [isHanziSearchDropdownOpen])
 
   useEffect(() => {
     if (selectedSearchResultIndex < 0) return
@@ -211,7 +228,7 @@ export default function HomePage() {
     setShowClearAllModal(false)
   }
 
-  const handleAddFromCatalog = (hanzis: any[]) => {
+  const handleAddFromCatalog = (hanzis: any[], keepJourneyOpen = false) => {
     const existingHanzis = new Set(flashcards.map((card) => card.hanzi))
     const uniqueNewCards = hanzis.filter((card) => !existingHanzis.has(card.hanzi))
 
@@ -226,7 +243,7 @@ export default function HomePage() {
 
     const newCards = [...flashcards, ...uniqueNewCards]
     handleSaveFlashcards(newCards)
-    setView("home")
+    if (!keepJourneyOpen) setView("home")
   }
 
   const handleRemoveCardByHanzi = (hanzi: string) => {
@@ -324,7 +341,14 @@ export default function HomePage() {
 
   const handleHomeSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    if (event.key === "Escape") {
+      setIsHanziSearchDropdownOpen(false)
+      return
+    }
 
+    const resultIdPrefix = event.currentTarget.dataset.searchSurface === "mobile"
+      ? "mobile-home-hanzi-search-result"
+      : "home-hanzi-search-result"
     const directions: Record<string, { x: number; y: number }> = {
       ArrowUp: { x: 0, y: -1 },
       ArrowDown: { x: 0, y: 1 },
@@ -334,7 +358,7 @@ export default function HomePage() {
     const direction = directions[event.key]
 
     if (direction) {
-      const currentOption = document.getElementById(`home-hanzi-search-result-${selectedSearchResultIndex}`)
+      const currentOption = document.getElementById(`${resultIdPrefix}-${selectedSearchResultIndex}`)
       const availableIndexes = hanziSearchResults.reduce<number[]>((indexes, result, index) => {
         if (!flashcards.some((card) => card.hanzi === result.character)) indexes.push(index)
         return indexes
@@ -348,7 +372,7 @@ export default function HomePage() {
       const nextOption = availableIndexes
         .filter((index) => index !== selectedSearchResultIndex)
         .map((index) => {
-          const option = document.getElementById(`home-hanzi-search-result-${index}`)
+          const option = document.getElementById(`${resultIdPrefix}-${index}`)
           if (!option) return null
 
           const rect = option.getBoundingClientRect()
@@ -445,7 +469,40 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-12">
+      <main className="container mx-auto flex min-h-[calc(100dvh-4.25rem)] flex-col px-4 pt-8 md:min-h-0 md:py-12">
+        <MobileHomeActions
+          flashcards={flashcards}
+          customCategories={customCategories}
+          studyMode={studyMode}
+          searchQuery={hanziSearchQuery}
+          searchResults={hanziSearchResults}
+          selectedResultIndex={selectedSearchResultIndex}
+          isSearching={isSearchingHanzi}
+          hasSearched={hasSearchedHanzi}
+          searchError={hanziSearchError}
+          hasMoreResults={hasMoreHanziSearchResults}
+          isCreatingCategory={isCreatingFlashcardCategory}
+          categoryName={flashcardCategoryName}
+          onStudyModeChange={handleStudyModeChange}
+          onStudy={() => setView("study")}
+          onOpenCatalog={() => setView("catalog")}
+          onAddCategory={(cards) => handleAddFromCatalog(cards, true)}
+          onDeleteCard={handleDeleteCard}
+          onExport={handleExport}
+          onImport={() => document.getElementById("import-input")?.click()}
+          onCreateCategory={handleCreateFlashcardCategory}
+          onToggleCategoryForm={() => setIsCreatingFlashcardCategory(true)}
+          onCancelCategory={() => {
+            setIsCreatingFlashcardCategory(false)
+            setFlashcardCategoryName("")
+          }}
+          onCategoryNameChange={setFlashcardCategoryName}
+          onSearchChange={handleHanziSearchChange}
+          onSearchKeyDown={handleHomeSearchKeyDown}
+          onAddSearchResult={handleAddSearchResult}
+          onLoadMoreResults={loadMoreHanziSearchResults}
+        />
+        <div className="hidden md:block">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.38fr)] lg:items-start">
           <div className="min-w-0">
             <div className="rounded-lg border border-border p-6">
@@ -453,11 +510,7 @@ export default function HomePage() {
               <h3 className="text-xl font-semibold">Adicionar flashcards</h3>
             </div>
 
-            <section className="flex flex-col gap-4 border-b border-border py-5" aria-labelledby="add-hanzi-title">
-              <div>
-                <h4 id="add-hanzi-title" className="font-semibold">De onde deseja adicionar hanzis?</h4>
-                <p className="mt-1 text-sm text-muted-foreground">Escolha a biblioteca para pesquisar ou uma categoria pronta.</p>
-              </div>
+            <section className="flex flex-col gap-4 py-5" aria-label="Origem dos hanzis">
               <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Origem dos hanzis">
                 <Button type="button" variant={addSource === "library" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("library")}>
                   <Search aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
@@ -470,28 +523,44 @@ export default function HomePage() {
               </div>
             </section>
 
-            {addSource === "library" && <section className="flex flex-col gap-3 border-b border-border py-5" aria-labelledby="hanzi-search-title">
+            {addSource === "library" && <section className="flex flex-col gap-3 py-5" aria-labelledby="hanzi-search-title">
               <div>
                 <h4 id="hanzi-search-title" className="font-semibold">Pesquisar na biblioteca</h4>
                 <p className="mt-1 text-sm text-muted-foreground">Pesquise por caractere, pinyin ou significado enquanto digita.</p>
               </div>
-              <div className="relative">
+              <div ref={homeSearchDropdownRef} className="relative">
                 <label htmlFor="home-hanzi-search" className="sr-only">Pesquisar Hanzi, pinyin ou significado</label>
                 <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
+                <PinyinToneInput
                   id="home-hanzi-search"
+                  trackNeutralToneForSearch
+                  data-search-surface="desktop"
                   role="combobox"
                   aria-autocomplete="list"
-                  aria-expanded={hanziSearchResults.length > 0}
-                  aria-controls={hanziSearchResults.length > 0 ? "home-hanzi-search-results" : undefined}
+                  aria-expanded={isHanziSearchDropdownOpen && (isSearchingHanzi || hasSearchedHanzi || Boolean(hanziSearchError) || hanziSearchResults.length > 0 || hasMoreHanziSearchResults)}
+                  aria-controls={isHanziSearchDropdownOpen && hanziSearchResults.length > 0 ? "home-hanzi-search-results" : undefined}
                   aria-activedescendant={selectedSearchResultIndex >= 0 ? `home-hanzi-search-result-${selectedSearchResultIndex}` : undefined}
                   value={hanziSearchQuery}
-                  onChange={(event) => handleHanziSearchChange(event.target.value)}
+                  onValueChange={handleHanziSearchChange}
+                  onFocus={() => setIsHanziSearchDropdownOpen(true)}
                   onKeyDown={handleHomeSearchKeyDown}
                   placeholder="Ex.: 水, shuǐ ou água"
-                  className="pl-9"
+                  className={hanziSearchQuery ? "pl-9 pr-10" : "pl-9"}
                 />
-                <div aria-live="polite" className="absolute left-0 right-0 top-full z-20 mt-2 flex max-h-[min(28rem,60vh)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg">
+                {hanziSearchQuery && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleHanziSearchChange("")}
+                    aria-label="Limpar pesquisa e redefinir resultados"
+                    className="absolute right-1 top-1/2 size-8 -translate-y-1/2"
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                )}
+                {isHanziSearchDropdownOpen && (isSearchingHanzi || hasSearchedHanzi || hanziSearchError || hanziSearchResults.length > 0 || hasMoreHanziSearchResults) && (
+                  <div id="home-hanzi-search-popup" aria-live="polite" className="absolute left-0 right-0 top-full z-20 mt-2 flex max-h-[min(28rem,60vh)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg">
                 {isSearchingHanzi && (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> Buscando no catálogo completo...
@@ -546,12 +615,13 @@ export default function HomePage() {
                     Carregar mais resultados
                   </Button>
                 )}
-                </div>
+                  </div>
+                )}
               </div>
             </section>}
 
             {addSource === "category" && (
-              <section className="flex flex-col gap-3 border-b border-border py-5" aria-labelledby="predefined-categories-title">
+              <section className="flex flex-col gap-3 py-5" aria-labelledby="predefined-categories-title">
                 <div>
                   <h4 id="predefined-categories-title" className="font-semibold">Escolha uma categoria</h4>
                   <p className="mt-1 text-sm text-muted-foreground">Os caracteres já adicionados serão ignorados.</p>
@@ -691,7 +761,6 @@ export default function HomePage() {
                     <Upload className="mr-2 h-4 w-4" />Importar
                   </Button>
                 </div>
-                <input id="import-input" type="file" accept=".json" onChange={handleImport} className="hidden" />
               </div>
 
               <div className="flex flex-col gap-3 border-t border-border pt-4" aria-labelledby="study-mode-title">
@@ -729,7 +798,9 @@ export default function HomePage() {
             </section>
           </div>
         </div>
+        </div>
       </main>
+      <input id="import-input" type="file" accept=".json" onChange={handleImport} className="hidden" />
 
       {showImportModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
