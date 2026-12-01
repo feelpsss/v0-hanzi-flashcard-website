@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo, useRef } from "react"
 import type { DragEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import { Badge } from "@/components/ui/badge"
 import { HanziStrokeOrder } from "@/components/hanzi-stroke-order"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -828,11 +829,11 @@ export function HanziCatalog({
                 Pesquisar por hanzi, pinyin ou significado
               </label>
               <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input
+              <PinyinToneInput
                 id="hanzi-catalog-search"
                 placeholder="Buscar por hanzi, pinyin ou significado..."
                 value={searchTerm}
-                onChange={(event) => handleLibrarySearchChange(event.target.value)}
+                onValueChange={handleLibrarySearchChange}
                 className={cn("pl-10", searchTerm && "pr-10")}
               />
               {searchTerm && (
@@ -933,11 +934,11 @@ export function HanziCatalog({
                         <div className="flex flex-col gap-3" aria-label={`Adicionar hanzi à categoria ${category.name}`}>
                     <div className="relative">
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                      <Input
+                      <PinyinToneInput
                         aria-label={`Buscar hanzi para adicionar à categoria ${category.name}`}
                         placeholder="Buscar na biblioteca..."
                         value={customCategorySearch[category.id] ?? ""}
-                        onChange={(event) => handleCustomCategorySearchChange(category.id, event.target.value)}
+                        onValueChange={(value) => handleCustomCategorySearchChange(category.id, value)}
                         className={cn("pl-10", customCategorySearch[category.id] && "pr-10")}
                       />
                       {customCategorySearch[category.id] && (

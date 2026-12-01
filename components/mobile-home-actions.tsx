@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import {
   Dialog,
   DialogContent,
@@ -287,7 +288,7 @@ export function MobileHomeActions({
                 <div className="relative shrink-0">
                   <label htmlFor="mobile-home-hanzi-search" className="sr-only">Pesquisar Hanzi, pinyin ou significado</label>
                   <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
+                  <PinyinToneInput
                     ref={searchInputRef}
                     id="mobile-home-hanzi-search"
                     data-search-surface="mobile"
@@ -298,9 +299,9 @@ export function MobileHomeActions({
                     aria-activedescendant={selectedResultIndex >= 0 ? searchResultId(selectedResultIndex) : undefined}
                     autoComplete="off"
                     inputMode="search"
-                    placeholder="Ex.: 水, shuǐ ou água"
+                    placeholder="Ex.: 水, shui ou água"
                     value={searchQuery}
-                    onChange={(event) => onSearchChange(event.target.value)}
+                    onValueChange={onSearchChange}
                     onKeyDown={onSearchKeyDown}
                     className={`h-12 pl-10 ${searchQuery ? "pr-10" : ""}`}
                   />
