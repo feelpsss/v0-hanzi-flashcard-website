@@ -9,6 +9,7 @@ import { HanziStrokeOrder } from "@/components/hanzi-stroke-order"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArrowLeft, Search, Plus, Check, X, FolderPlus, Trash2, ListFilter } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Toaster } from "@/components/ui/sonner"
 import { HANZI_CATALOG_REFERENCES } from "@/lib/hanzi-data"
@@ -693,7 +694,7 @@ export function HanziCatalog({
                 variant={primaryView === "categories" ? "default" : "outline"}
                 onClick={() => {
                   setPrimaryView("categories")
-                  setActiveTab(customCategories[0] ? `custom-${customCategories[0].id}` : "")
+                  setActiveTab("")
                 }}
               >
                 Categorias criadas
@@ -765,12 +766,7 @@ export function HanziCatalog({
                   </div>
                 </section>}
                 {primaryView === "categories" && <div className="mt-3 flex items-center justify-between gap-3 px-1">
-                  <div>
-                    <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                      Minhas Categorias
-                    </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">Arraste um hanzi para uma categoria ou para a sua seleção.</p>
-                  </div>
+                  <p className="text-xs text-muted-foreground">Arraste um hanzi para uma categoria ou para a sua seleção.</p>
                   <Button variant="ghost" size="sm" onClick={openCategoryModal} className="shrink-0 px-2">
                     <FolderPlus className="mr-1 h-4 w-4" />
                     Criar
@@ -995,11 +991,18 @@ export function HanziCatalog({
                     </div>
                   </div>
 
-                  <section className="flex flex-col gap-3 rounded-lg border border-border p-4" aria-label={`Adicionar hanzi à categoria ${category.name}`}>
-                    <div>
-                      <h3 className="font-semibold">Adicionar da biblioteca</h3>
-                      <p className="text-sm text-muted-foreground">Pesquise por hanzi, pinyin ou significado.</p>
-                    </div>
+                  <Accordion type="single" collapsible className="rounded-lg border px-4">
+                    <AccordionItem value={`add-library-${category.id}`} className="border-b-0">
+                      <AccordionTrigger className="py-4 hover:no-underline">
+                        <span>
+                          <span className="block font-semibold">Adicionar da biblioteca</span>
+                          <span className="mt-1 block text-sm font-normal text-muted-foreground">
+                            Pesquise por hanzi, pinyin ou significado.
+                          </span>
+                        </span>
+                      </AccordionTrigger>
+                      <AccordionContent className="pb-4">
+                        <div className="flex flex-col gap-3" aria-label={`Adicionar hanzi à categoria ${category.name}`}>
                     <div className="relative">
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                       <Input
@@ -1083,11 +1086,19 @@ export function HanziCatalog({
                         </div>
                       )
                     })()}
-                  </section>
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
 
                   {renderCardGrid(category.cards)}
                 </TabsContent>
               ))}
+              {primaryView === "categories" && customCategories.length > 0 && !activeTab.startsWith("custom-") && (
+                <p className="py-8 text-center text-sm text-muted-foreground">
+                  Selecione uma categoria acima para ver os hanzis.
+                </p>
+              )}
             </div>
           </div>
         </Tabs>
