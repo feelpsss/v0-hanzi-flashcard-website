@@ -1190,7 +1190,7 @@ export function HanziCatalog({
             onDragLeave={() => setDragOverCart(false)}
             onDrop={handleCartDrop}
             className={cn(
-              "rounded-xl border bg-card p-4 transition-colors lg:sticky lg:top-6",
+              "hidden rounded-xl border bg-card p-4 transition-colors lg:sticky lg:top-6 lg:block",
               dragOverCart && "border-primary bg-primary/5 ring-2 ring-primary/30",
             )}
           >
@@ -1249,9 +1249,9 @@ export function HanziCatalog({
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-3 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex w-full max-w-7xl items-center gap-3">
           <p aria-live="polite" className="min-w-0 flex-1 text-sm font-medium">
-            {shiftSelectedCards.length} {shiftSelectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
+            {selectedCards.length} {selectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
           </p>
-          <Button type="button" onClick={addShiftSelectionToList} disabled={shiftSelectedCards.length === 0} className="shrink-0">
+          <Button type="button" onClick={handleAddToFlashcards} disabled={selectedCards.length === 0} className="shrink-0">
             <Plus data-icon="inline-start" />
             Adicionar à lista
           </Button>
