@@ -50,6 +50,18 @@ function displayTone(syllable: string, tone: number): string {
   return `${normalized.slice(0, vowelIndex)}${toneMarks[vowel][tone - 1]}${normalized.slice(vowelIndex + 1)}`
 }
 
+function convertNumericTone(value: string, caret: number) {
+  const prefix = value.slice(0, caret)
+  const match = /([a-züv:]+)([1-5])$/i.exec(prefix)
+  if (!match) return null
+  const syllableStart = caret - match[0].length
+  const tonedSyllable = displayTone(match[1], Number(match[2]))
+  return {
+    value: `${value.slice(0, syllableStart)}${tonedSyllable}${value.slice(caret)}`,
+    caret: syllableStart + tonedSyllable.length,
+  }
+}
+
 function getActiveSyllable(value: string, caret: number) {
   const prefix = value.slice(0, caret)
   const match = /([a-züv]+)$/i.exec(prefix)
@@ -80,10 +92,11 @@ export const PinyinToneInput = forwardRef<HTMLInputElement, PinyinToneInputProps
 
   const applyTone = (tone: number) => {
     if (!active) return
-    const nextValue = `${value.slice(0, active.start)}${active.syllable}${tone}${value.slice(active.end)}`
+    const tonedSyllable = displayTone(active.syllable, tone)
+    const nextValue = `${value.slice(0, active.start)}${tonedSyllable}${value.slice(active.end)}`
     onValueChange(nextValue)
     requestAnimationFrame(() => {
-      const nextCaret = active.end + 1
+      const nextCaret = active.start + tonedSyllable.length
       inputRef.current?.focus()
       inputRef.current?.setSelectionRange(nextCaret, nextCaret)
     })
@@ -104,7 +117,16 @@ export const PinyinToneInput = forwardRef<HTMLInputElement, PinyinToneInputProps
         {...inputProps}
         ref={inputRef}
         value={value}
-        onChange={(event) => onValueChange(event.target.value)}
+        onChange={(event) => {
+          const inputValue = event.target.value
+          const converted = convertNumericTone(inputValue, event.target.selectionStart ?? inputValue.length)
+          if (!converted) {
+            onValueChange(inputValue)
+            return
+          }
+          onValueChange(converted.value)
+          requestAnimationFrame(() => inputRef.current?.setSelectionRange(converted.caret, converted.caret))
+        }}
         onKeyDown={handleKeyDown}
       />
       {canSuggestTones && active && (

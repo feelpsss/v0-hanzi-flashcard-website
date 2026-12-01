@@ -5,6 +5,7 @@ import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { StudyMode } from "@/components/study-mode"
@@ -530,7 +531,7 @@ export default function HomePage() {
               <div ref={homeSearchDropdownRef} className="relative">
                 <label htmlFor="home-hanzi-search" className="sr-only">Pesquisar Hanzi, pinyin ou significado</label>
                 <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
+                <PinyinToneInput
                   id="home-hanzi-search"
                   data-search-surface="desktop"
                   role="combobox"
@@ -539,7 +540,7 @@ export default function HomePage() {
                   aria-controls={isHanziSearchDropdownOpen && hanziSearchResults.length > 0 ? "home-hanzi-search-results" : undefined}
                   aria-activedescendant={selectedSearchResultIndex >= 0 ? `home-hanzi-search-result-${selectedSearchResultIndex}` : undefined}
                   value={hanziSearchQuery}
-                  onChange={(event) => handleHanziSearchChange(event.target.value)}
+                  onValueChange={handleHanziSearchChange}
                   onFocus={() => setIsHanziSearchDropdownOpen(true)}
                   onKeyDown={handleHomeSearchKeyDown}
                   placeholder="Ex.: 水, shuǐ ou água"

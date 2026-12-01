@@ -31,7 +31,17 @@ function normalizeSearchValue(value: string): string {
 }
 
 function normalizeToneSearchValue(value: string): string {
-  return value.toLocaleLowerCase().replaceAll("u:", "v").replaceAll("ü", "v").normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]/g, "")
+  const toneMarks: Record<string, string> = {
+    ā: "a1", ē: "e1", ī: "i1", ō: "o1", ū: "u1", ǖ: "v1",
+    á: "a2", é: "e2", í: "i2", ó: "o2", ú: "u2", ǘ: "v2",
+    ǎ: "a3", ě: "e3", ǐ: "i3", ǒ: "o3", ǔ: "u3", ǚ: "v3",
+    à: "a4", è: "e4", ì: "i4", ò: "o4", ù: "u4", ǜ: "v4",
+  }
+  return value.toLocaleLowerCase()
+    .replaceAll("u:", "v")
+    .replaceAll("ü", "v")
+    .replace(/[āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ]/g, (character) => toneMarks[character])
+    .replace(/[^a-z0-9]/g, "")
 }
 
 function normalizeUnicode(value: string): string {
