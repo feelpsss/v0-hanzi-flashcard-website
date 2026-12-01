@@ -51,6 +51,8 @@ export function HanziCatalog({
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState("")
   const [customCategorySearch, setCustomCategorySearch] = useState<Record<string, string>>({})
+  const [customCategorySelectedIndex, setCustomCategorySelectedIndex] = useState<Record<string, number>>({})
+  const customCategorySearchInputRefs = useRef(new Map<string, HTMLInputElement>())
   const [categoryToDelete, setCategoryToDelete] = useState<{ id: string; name: string } | null>(null)
   const [broadResults, setBroadResults] = useState<HanziCharacterSearchResult[]>([])
   const [broadSearchLoading, setBroadSearchLoading] = useState(true)
@@ -284,6 +286,7 @@ export function HanziCatalog({
 
   const handleCustomCategorySearchChange = (categoryId: string, value: string) => {
     setCustomCategorySearch((current) => ({ ...current, [categoryId]: value }))
+    setCustomCategorySelectedIndex((current) => ({ ...current, [categoryId]: 0 }))
     const timer = customSearchTimersRef.current.get(categoryId)
     if (timer) clearTimeout(timer)
     customSearchControllersRef.current.get(categoryId)?.abort()
@@ -302,6 +305,50 @@ export function HanziCatalog({
     customSearchTimersRef.current.set(categoryId, setTimeout(() => {
       void runCustomCategorySearch(categoryId, query)
     }, 140))
+  }
+
+  const handleAddCustomCategoryResult = (categoryId: string, entry: HanziCharacterSearchResult) => {
+    addCardToCustomCategory(categoryId, {
+      hanzi: entry.character,
+      pinyin: entry.pinyin.join(", "),
+      meaning: entry.meanings.join("; "),
+    })
+    handleCustomCategorySearchChange(categoryId, "")
+    requestAnimationFrame(() => customCategorySearchInputRefs.current.get(categoryId)?.focus())
+  }
+
+  const handleCustomCategorySearchKeyDown = (
+    categoryId: string,
+    event: React.KeyboardEvent<HTMLInputElement>,
+  ) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+    const matches = customCategorySearchResults[categoryId] ?? []
+    const categoryCards = customCategories.find((category) => category.id === categoryId)?.cards ?? []
+    const availableIndices = matches
+      .map((entry, index) => categoryCards.some((card) => card.hanzi === entry.character) ? -1 : index)
+      .filter((index) => index >= 0)
+    if (availableIndices.length === 0) return
+
+    const currentIndex = customCategorySelectedIndex[categoryId] ?? availableIndices[0]
+    const currentPosition = Math.max(0, availableIndices.indexOf(currentIndex))
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault()
+      const direction = event.key === "ArrowDown" ? 1 : -1
+      const nextPosition = (currentPosition + direction + availableIndices.length) % availableIndices.length
+      const nextIndex = availableIndices[nextPosition]
+      setCustomCategorySelectedIndex((current) => ({ ...current, [categoryId]: nextIndex }))
+      requestAnimationFrame(() => {
+        document.getElementById(`category-search-result-${categoryId}-${nextIndex}`)?.scrollIntoView({ block: "nearest" })
+      })
+      return
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault()
+      const selectedIndex = availableIndices[currentPosition]
+      const selected = matches[selectedIndex]
+      if (selected) handleAddCustomCategoryResult(categoryId, selected)
+    }
   }
 
   const loadMoreCustomCategoryResults = (categoryId: string) => {
@@ -831,6 +878,7 @@ export function HanziCatalog({
               <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <PinyinToneInput
                 id="hanzi-catalog-search"
+                trackNeutralToneForSearch
                 placeholder="Buscar por hanzi, pinyin ou significado..."
                 value={searchTerm}
                 onValueChange={handleLibrarySearchChange}
@@ -935,10 +983,18 @@ export function HanziCatalog({
                     <div className="relative">
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                       <PinyinToneInput
+                        ref={(input) => {
+                          if (input) customCategorySearchInputRefs.current.set(category.id, input)
+                          else customCategorySearchInputRefs.current.delete(category.id)
+                        }}
+                        trackNeutralToneForSearch
                         aria-label={`Buscar hanzi para adicionar à categoria ${category.name}`}
+                        aria-controls={customCategorySearchResults[category.id]?.length ? `category-search-results-${category.id}` : undefined}
+                        aria-activedescendant={customCategorySearchResults[category.id]?.length ? `category-search-result-${category.id}-${customCategorySelectedIndex[category.id] ?? 0}` : undefined}
                         placeholder="Buscar na biblioteca..."
                         value={customCategorySearch[category.id] ?? ""}
                         onValueChange={(value) => handleCustomCategorySearchChange(category.id, value)}
+                        onKeyDown={(event) => handleCustomCategorySearchKeyDown(category.id, event)}
                         className={cn("pl-10", customCategorySearch[category.id] && "pr-10")}
                       />
                       {customCategorySearch[category.id] && (
@@ -970,24 +1026,30 @@ export function HanziCatalog({
 
                       return (
                         <div className="flex flex-col gap-3">
-                          <div className="max-h-80 overflow-y-auto rounded-md border border-border divide-y divide-border">
-                            {matches.map((entry) => {
+                          <div
+                            id={`category-search-results-${category.id}`}
+                            role="listbox"
+                            aria-label={`Resultados para a categoria ${category.name}`}
+                            className="max-h-80 overflow-y-auto rounded-md border border-border divide-y divide-border"
+                          >
+                            {matches.map((entry, index) => {
                               const alreadyInCategory = category.cards.some((item) => item.hanzi === entry.character)
-                              const card = {
-                                hanzi: entry.character,
-                                pinyin: entry.pinyin.join(", "),
-                                meaning: entry.meanings.join("; "),
-                              }
                               return (
                                 <div
                                   key={entry.character}
+                                  id={`category-search-result-${category.id}-${index}`}
+                                  role="option"
+                                  aria-selected={(customCategorySelectedIndex[category.id] ?? 0) === index}
                                   draggable
                                   onDragStart={(event) => handleCardDragStart(event, entry)}
                                   onDragEnd={() => {
                   setDragOverCategoryId(null)
                   setDragOverCart(false)
                 }}
-                                  className="flex items-center justify-between gap-3 p-3 cursor-grab active:cursor-grabbing"
+                                  className={cn(
+                                    "flex items-center justify-between gap-3 p-3 cursor-grab active:cursor-grabbing",
+                                    (customCategorySelectedIndex[category.id] ?? 0) === index && "bg-accent",
+                                  )}
                                 >
                                   <div className="flex min-w-0 items-center gap-3">
                                     <span className="text-2xl" lang="zh">{entry.character}</span>
@@ -1002,7 +1064,7 @@ export function HanziCatalog({
                                     size="sm"
                                     variant={alreadyInCategory ? "secondary" : "outline"}
                                     disabled={alreadyInCategory}
-                                    onClick={() => addCardToCustomCategory(category.id, card)}
+                                    onClick={() => handleAddCustomCategoryResult(category.id, entry)}
                                   >
                                     {alreadyInCategory ? <Check className="mr-1 h-4 w-4" /> : <Plus className="mr-1 h-4 w-4" />}
                                     {alreadyInCategory ? "Adicionado" : "Adicionar"}

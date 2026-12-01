@@ -13,6 +13,11 @@ const fetcher = async (url: string): Promise<{ syllables: string[] }> => {
 }
 
 const tones = [1, 2, 3, 4, 5] as const
+const neutralToneMarker = "\u20635"
+
+function getVisibleValue(value: string): string {
+  return value.endsWith(neutralToneMarker) ? value.slice(0, -neutralToneMarker.length) : value
+}
 const toneMarks: Record<string, string[]> = {
   a: ["ā", "á", "ǎ", "à"],
   e: ["ē", "é", "ě", "è"],
@@ -74,18 +79,20 @@ type PinyinToneInputProps = Omit<ComponentPropsWithoutRef<typeof Input>, "onChan
   value: string
   onValueChange: (value: string) => void
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
+  trackNeutralToneForSearch?: boolean
 }
 
 export const PinyinToneInput = forwardRef<HTMLInputElement, PinyinToneInputProps>(function PinyinToneInput(
-  { value, onValueChange, onKeyDown, ...inputProps },
+  { value, onValueChange, onKeyDown, trackNeutralToneForSearch = false, ...inputProps },
   forwardedRef,
 ) {
   const inputRef = useRef<HTMLInputElement>(null)
   const { data } = useSWR("/api/hanzi/pinyin-syllables", fetcher)
   useImperativeHandle(forwardedRef, () => inputRef.current as HTMLInputElement)
 
-  const caret = inputRef.current?.selectionStart ?? value.length
-  const active = getActiveSyllable(value, caret)
+  const visibleValue = getVisibleValue(value)
+  const caret = inputRef.current?.selectionStart ?? visibleValue.length
+  const active = getActiveSyllable(visibleValue, caret)
   const knownSyllables = useMemo(() => new Set((data?.syllables ?? []).map(normalizeSyllable)), [data?.syllables])
   const toneAlreadySelected = Boolean(active && /[1-5]/.test(value[active.end] ?? ""))
   const canSuggestTones = Boolean(active && !toneAlreadySelected && knownSyllables.has(normalizeSyllable(active.syllable)))
@@ -93,8 +100,8 @@ export const PinyinToneInput = forwardRef<HTMLInputElement, PinyinToneInputProps
   const applyTone = (tone: number) => {
     if (!active) return
     const tonedSyllable = displayTone(active.syllable, tone)
-    const nextValue = `${value.slice(0, active.start)}${tonedSyllable}${value.slice(active.end)}`
-    onValueChange(nextValue)
+    const nextValue = `${visibleValue.slice(0, active.start)}${tonedSyllable}${visibleValue.slice(active.end)}`
+    onValueChange(trackNeutralToneForSearch && tone === 5 ? `${nextValue}${neutralToneMarker}` : nextValue)
     requestAnimationFrame(() => {
       const nextCaret = active.start + tonedSyllable.length
       inputRef.current?.focus()
@@ -116,7 +123,7 @@ export const PinyinToneInput = forwardRef<HTMLInputElement, PinyinToneInputProps
       <Input
         {...inputProps}
         ref={inputRef}
-        value={value}
+        value={visibleValue}
         onChange={(event) => {
           const inputValue = event.target.value
           const converted = convertNumericTone(inputValue, event.target.selectionStart ?? inputValue.length)

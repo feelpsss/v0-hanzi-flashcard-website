@@ -290,6 +290,7 @@ export function MobileHomeActions({
                   <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <PinyinToneInput
                     ref={searchInputRef}
+                    trackNeutralToneForSearch
                     id="mobile-home-hanzi-search"
                     data-search-surface="mobile"
                     role="combobox"

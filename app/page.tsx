@@ -533,6 +533,7 @@ export default function HomePage() {
                 <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <PinyinToneInput
                   id="home-hanzi-search"
+                  trackNeutralToneForSearch
                   data-search-surface="desktop"
                   role="combobox"
                   aria-autocomplete="list"

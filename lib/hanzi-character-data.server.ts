@@ -27,7 +27,7 @@ let exactUnicodeIndex: Map<string, HanziCharacter> | undefined
 let firstCharacterSearchIndex: Map<string, RankedEntry[]> | undefined
 
 function normalizeSearchValue(value: string): string {
-  return value.toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/[1-5]/g, "").trim()
+  return value.toLocaleLowerCase().replaceAll("\u2063", "").normalize("NFD").replace(/\p{M}/gu, "").replace(/[1-5]/g, "").trim()
 }
 
 function normalizeToneSearchValue(value: string): string {
