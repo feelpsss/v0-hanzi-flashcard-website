@@ -28,7 +28,8 @@ import {
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 
 type Category = { id: string; name: string; cards: any[] }
-type Screen = "choices" | "search" | "categories" | null
+type Screen = "choices" | "journey" | null
+type JourneySource = "library" | "categories"
 
 type MobileHomeActionsProps = {
   flashcards: any[]
@@ -92,23 +93,27 @@ export function MobileHomeActions({
   onLoadMoreResults,
 }: MobileHomeActionsProps) {
   const [screen, setScreen] = useState<Screen>(null)
+  const [journeySource, setJourneySource] = useState<JourneySource>("library")
+  const [isJourneyReviewExpanded, setIsJourneyReviewExpanded] = useState(true)
   const [isCollectionExpanded, setIsCollectionExpanded] = useState(false)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (screen !== "search") return
+    if (screen !== "journey" || journeySource !== "library") return
     const frame = window.requestAnimationFrame(() => searchInputRef.current?.focus())
     return () => window.cancelAnimationFrame(frame)
-  }, [screen])
+  }, [screen, journeySource])
 
   useEffect(() => {
-    if (screen !== "search" || selectedResultIndex < 0) return
+    if (screen !== "journey" || journeySource !== "library" || selectedResultIndex < 0) return
     document.getElementById(searchResultId(selectedResultIndex))?.scrollIntoView({ block: "nearest" })
   }, [screen, selectedResultIndex])
 
-  const openSearch = () => {
-    onSearchChange("")
-    setScreen("search")
+  const openJourney = (source: JourneySource) => {
+    setJourneySource(source)
+    if (source === "library") onSearchChange("")
+    setIsJourneyReviewExpanded(true)
+    setScreen("journey")
   }
 
   const closeScreen = () => setScreen(null)
@@ -219,11 +224,11 @@ export function MobileHomeActions({
             <DialogDescription>Escolha de onde deseja adicionar caracteres.</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
-            <Button type="button" variant="outline" className="h-auto justify-start gap-3 py-4 text-left" onClick={openSearch}>
+            <Button type="button" variant="outline" className="h-auto justify-start gap-3 py-4 text-left" onClick={() => openJourney("library")}>
               <Search aria-hidden="true" className="size-5 shrink-0" />
               <span><span className="block font-medium">Da biblioteca</span><span className="block text-xs font-normal text-muted-foreground">Pesquise por caractere, pinyin ou significado</span></span>
             </Button>
-            <Button type="button" variant="outline" className="h-auto justify-start gap-3 py-4 text-left" onClick={() => setScreen("categories")}>
+            <Button type="button" variant="outline" className="h-auto justify-start gap-3 py-4 text-left" onClick={() => openJourney("categories")}>
               <FolderOpen aria-hidden="true" className="size-5 shrink-0" />
               <span><span className="block font-medium">De uma categoria</span><span className="block text-xs font-normal text-muted-foreground">Adicione um conjunto já criado</span></span>
             </Button>
@@ -231,117 +236,161 @@ export function MobileHomeActions({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={screen === "search"} onOpenChange={(open) => !open && closeScreen()}>
+      <Dialog open={screen === "journey"} onOpenChange={(open) => !open && closeScreen()}>
         <DialogContent
           showCloseButton={false}
           onOpenAutoFocus={(event) => {
             event.preventDefault()
-            window.requestAnimationFrame(() => searchInputRef.current?.focus())
+            if (journeySource === "library") window.requestAnimationFrame(() => searchInputRef.current?.focus())
           }}
           className="!fixed !inset-0 !left-0 !top-0 !h-[100dvh] !max-h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !gap-0 !rounded-none !border-0 !p-0 flex flex-col overflow-hidden sm:!max-w-none"
         >
-          <DialogHeader className="shrink-0 border-b border-border px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-left">
+          <DialogHeader className="shrink-0 border-b border-border px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] text-left">
             <div className="flex items-center gap-3">
               <Button type="button" variant="ghost" size="icon" aria-label="Voltar para início" onClick={closeScreen}>
                 <ArrowLeft aria-hidden="true" />
               </Button>
               <div className="min-w-0">
-                <DialogTitle>Pesquisar na biblioteca</DialogTitle>
-                <DialogDescription className="mt-1">Adicione caracteres à sua lista de estudo.</DialogDescription>
+                <DialogTitle>Adicionar flashcards</DialogTitle>
+                <DialogDescription className="mt-1">Pesquise e revise seus hanzis sem sair desta jornada.</DialogDescription>
               </div>
             </div>
+            <div className="mt-3 grid grid-cols-2 rounded-lg border border-border bg-muted p-1" role="tablist" aria-label="Origem dos hanzis">
+              <button
+                id="journey-library-tab"
+                type="button"
+                role="tab"
+                aria-selected={journeySource === "library"}
+                aria-controls="journey-source-panel"
+                onClick={() => setJourneySource("library")}
+                className={`min-h-10 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${journeySource === "library" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >Biblioteca</button>
+              <button
+                id="journey-categories-tab"
+                type="button"
+                role="tab"
+                aria-selected={journeySource === "categories"}
+                aria-controls="journey-source-panel"
+                onClick={() => setJourneySource("categories")}
+                className={`min-h-10 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${journeySource === "categories" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >Categorias</button>
+            </div>
           </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4">
-            <div className="relative shrink-0">
-              <label htmlFor="mobile-home-hanzi-search" className="sr-only">Pesquisar Hanzi, pinyin ou significado</label>
-              <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                ref={searchInputRef}
-                id="mobile-home-hanzi-search"
-                data-search-surface="mobile"
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={searchResults.length > 0}
-                aria-controls={searchResults.length > 0 ? "mobile-home-hanzi-search-results" : undefined}
-                aria-activedescendant={selectedResultIndex >= 0 ? searchResultId(selectedResultIndex) : undefined}
-                autoComplete="off"
-                inputMode="search"
-                placeholder="Ex.: 水, shuǐ ou água"
-                value={searchQuery}
-                onChange={(event) => onSearchChange(event.target.value)}
-                onKeyDown={onSearchKeyDown}
-                className="h-12 pl-10"
-              />
-            </div>
-            <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto rounded-lg">
-              {isSearching && <p className="flex items-center gap-2 px-1 py-3 text-sm text-muted-foreground"><LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Buscando no catálogo completo...</p>}
-              {searchError && <p className="px-1 py-3 text-sm text-destructive">{searchError}</p>}
-              {hasSearched && searchResults.length === 0 && !searchError && <p className="px-1 py-3 text-sm text-muted-foreground">Nenhum Hanzi encontrado para essa busca.</p>}
-              {searchResults.length > 0 && (
-                <ul id="mobile-home-hanzi-search-results" role="listbox" aria-label="Resultados da pesquisa de Hanzi" className="flex flex-col gap-2 pb-3">
-                  {searchResults.map((result, index) => {
-                    const alreadyAdded = flashcards.some((card) => card.hanzi === result.character)
-                    const isSelected = selectedResultIndex === index
-                    return (
-                      <li key={result.character} role="presentation" className="min-w-0">
-                        <Button
-                          id={searchResultId(index)}
-                          type="button"
-                          role="option"
-                          aria-selected={isSelected}
-                          tabIndex={-1}
-                          variant={alreadyAdded ? "secondary" : "outline"}
-                          disabled={alreadyAdded}
-                          onClick={() => onAddSearchResult(result)}
-                          className={`h-auto min-h-16 w-full justify-between gap-3 p-3 text-left ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
-                        >
-                          <span className="flex min-w-0 items-center gap-3">
-                            <span lang="zh" className="text-3xl leading-none">{result.character}</span>
-                            <span className="min-w-0"><span className="block truncate text-sm font-medium">{result.pinyin?.join(", ") || "Pinyin indisponível"}</span><span className="block truncate text-xs text-muted-foreground">{result.meanings?.join("; ") || "Significado indisponível"}</span></span>
-                          </span>
-                          <span className="shrink-0 text-xs">{alreadyAdded ? "Adicionado" : <><Plus aria-hidden="true" className="mr-1 inline size-4" />Adicionar</>}</span>
-                        </Button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-              {hasMoreResults && <Button type="button" variant="outline" className="mb-2 w-full" disabled={isSearching} onClick={onLoadMoreResults}>{isSearching && <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" />}Carregar mais resultados</Button>}
-            </div>
-            <p className="shrink-0 border-t border-border pt-3 text-xs text-muted-foreground">{flashcards.length} {flashcards.length === 1 ? "flashcard adicionado" : "flashcards adicionados"}</p>
-          </div>
-        </DialogContent>
-      </Dialog>
 
-      <Dialog open={screen === "categories"} onOpenChange={(open) => !open && closeScreen()}>
-        <DialogContent
-          showCloseButton={false}
-          className="!fixed !inset-0 !left-0 !top-0 !h-[100dvh] !max-h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !gap-0 !rounded-none !border-0 !p-0 flex flex-col overflow-hidden sm:!max-w-none"
-        >
-          <DialogHeader className="shrink-0 border-b border-border px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-left">
-            <div className="flex items-center gap-3">
-              <Button type="button" variant="ghost" size="icon" aria-label="Voltar para início" onClick={closeScreen}><ArrowLeft aria-hidden="true" /></Button>
-              <div><DialogTitle>Adicionar de uma categoria</DialogTitle><DialogDescription className="mt-1">Escolha uma categoria criada para adicionar seus flashcards.</DialogDescription></div>
-            </div>
-          </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            {customCategories.length > 0 ? (
-              <div className="flex flex-col gap-2">
-                {customCategories.map((category) => (
-                  <Button key={category.id} type="button" variant="outline" className="h-auto min-h-14 justify-between gap-3 py-3 text-left" onClick={() => { onAddCategory(category.cards); closeScreen() }}>
-                    <span className="min-w-0 truncate">{category.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{category.cards.length} {category.cards.length === 1 ? "hanzi" : "hanzis"}</span>
-                  </Button>
-                ))}
-              </div>
+          <div id="journey-source-panel" role="tabpanel" aria-labelledby={journeySource === "library" ? "journey-library-tab" : "journey-categories-tab"} className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
+            {journeySource === "library" ? (
+              <>
+                <div className="relative shrink-0">
+                  <label htmlFor="mobile-home-hanzi-search" className="sr-only">Pesquisar Hanzi, pinyin ou significado</label>
+                  <Search aria-hidden="true" className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    ref={searchInputRef}
+                    id="mobile-home-hanzi-search"
+                    data-search-surface="mobile"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={searchResults.length > 0}
+                    aria-controls={searchResults.length > 0 ? "mobile-home-hanzi-search-results" : undefined}
+                    aria-activedescendant={selectedResultIndex >= 0 ? searchResultId(selectedResultIndex) : undefined}
+                    autoComplete="off"
+                    inputMode="search"
+                    placeholder="Ex.: 水, shuǐ ou água"
+                    value={searchQuery}
+                    onChange={(event) => onSearchChange(event.target.value)}
+                    onKeyDown={onSearchKeyDown}
+                    className="h-12 pl-10"
+                  />
+                </div>
+                <div aria-live="polite" className="mt-3 min-h-0 flex-1 overflow-y-auto rounded-lg">
+                  {isSearching && <p className="flex items-center gap-2 px-1 py-3 text-sm text-muted-foreground"><LoaderCircle aria-hidden="true" className="size-4 animate-spin" /> Buscando no catálogo completo...</p>}
+                  {searchError && <p className="px-1 py-3 text-sm text-destructive">{searchError}</p>}
+                  {hasSearched && searchResults.length === 0 && !searchError && <p className="px-1 py-3 text-sm text-muted-foreground">Nenhum Hanzi encontrado para essa busca.</p>}
+                  {searchResults.length > 0 && (
+                    <ul id="mobile-home-hanzi-search-results" role="listbox" aria-label="Resultados da pesquisa de Hanzi" className="flex flex-col gap-2 pb-3">
+                      {searchResults.map((result, index) => {
+                        const alreadyAdded = flashcards.some((card) => card.hanzi === result.character)
+                        const isSelected = selectedResultIndex === index
+                        return (
+                          <li key={result.character} role="presentation" className="min-w-0">
+                            <Button
+                              id={searchResultId(index)}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              tabIndex={-1}
+                              variant={alreadyAdded ? "secondary" : "outline"}
+                              disabled={alreadyAdded}
+                              onClick={() => onAddSearchResult(result)}
+                              className={`h-auto min-h-16 w-full justify-between gap-3 p-3 text-left ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
+                            >
+                              <span className="flex min-w-0 items-center gap-3">
+                                <span lang="zh" className="text-3xl leading-none">{result.character}</span>
+                                <span className="min-w-0"><span className="block truncate text-sm font-medium">{result.pinyin?.join(", ") || "Pinyin indisponível"}</span><span className="block truncate text-xs text-muted-foreground">{result.meanings?.join("; ") || "Significado indisponível"}</span></span>
+                              </span>
+                              <span className="shrink-0 text-xs">{alreadyAdded ? "Adicionado" : <><Plus aria-hidden="true" className="mr-1 inline size-4" />Adicionar</>}</span>
+                            </Button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                  {hasMoreResults && <Button type="button" variant="outline" className="mb-2 w-full" disabled={isSearching} onClick={onLoadMoreResults}>{isSearching && <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" />}Carregar mais resultados</Button>}
+                </div>
+              </>
             ) : (
-              <div className="flex min-h-52 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border p-6 text-center">
-                <FolderOpen aria-hidden="true" className="size-8 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">Você ainda não criou categorias.</p>
-                <Button type="button" variant="outline" onClick={() => { closeScreen(); onOpenCatalog() }}><Library aria-hidden="true" data-icon="inline-start" />Criar categoria</Button>
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {customCategories.length > 0 ? (
+                  <div className="flex flex-col gap-2">
+                    {customCategories.map((category) => (
+                      <Button key={category.id} type="button" variant="outline" className="h-auto min-h-14 justify-between gap-3 py-3 text-left" onClick={() => onAddCategory(category.cards)}>
+                        <span className="min-w-0 truncate">{category.name}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">{category.cards.length} {category.cards.length === 1 ? "hanzi" : "hanzis"}</span>
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex min-h-52 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border p-6 text-center">
+                    <FolderOpen aria-hidden="true" className="size-8 text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">Você ainda não criou categorias.</p>
+                    <Button type="button" variant="outline" onClick={() => { closeScreen(); onOpenCatalog() }}><Library aria-hidden="true" data-icon="inline-start" />Criar categoria</Button>
+                  </div>
+                )}
               </div>
             )}
           </div>
+
+          <section className="shrink-0 border-t border-border bg-background px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3" aria-labelledby="journey-review-title">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                className="flex min-h-10 min-w-0 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-expanded={isJourneyReviewExpanded}
+                aria-controls="journey-selected-cards"
+                onClick={() => setIsJourneyReviewExpanded((expanded) => !expanded)}
+              >
+                <span className="min-w-0">
+                  <span id="journey-review-title" className="block truncate text-sm font-semibold">Hanzis adicionados</span>
+                  <span className="block text-xs text-muted-foreground">{flashcards.length} {flashcards.length === 1 ? "selecionado" : "selecionados"}</span>
+                </span>
+                {isJourneyReviewExpanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronUp aria-hidden="true" className="size-4 shrink-0" />}
+              </button>
+              <Button type="button" className="shrink-0" onClick={closeScreen}>Concluir</Button>
+            </div>
+            {isJourneyReviewExpanded && (
+              flashcards.length > 0 ? (
+                <ul id="journey-selected-cards" aria-label="Revisar hanzis adicionados" className="flex max-h-[15dvh] flex-wrap content-start gap-2 overflow-y-auto rounded-lg border border-border p-2">
+                  {flashcards.map((card, index) => (
+                    <li key={`${card.hanzi}-${index}`} className="group relative flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-card text-xl leading-none">
+                      <span lang="zh">{card.hanzi}</span>
+                      <button type="button" onClick={() => onDeleteCard(index)} aria-label={`Remover ${card.hanzi}`} className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground">×</button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p id="journey-selected-cards" className="rounded-lg border border-dashed border-border px-3 py-2 text-center text-xs text-muted-foreground">Os hanzis adicionados aparecerão aqui.</p>
+              )
+            )}
+          </section>
         </DialogContent>
       </Dialog>
     </>

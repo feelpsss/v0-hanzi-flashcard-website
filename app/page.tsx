@@ -212,7 +212,7 @@ export default function HomePage() {
     setShowClearAllModal(false)
   }
 
-  const handleAddFromCatalog = (hanzis: any[]) => {
+  const handleAddFromCatalog = (hanzis: any[], keepJourneyOpen = false) => {
     const existingHanzis = new Set(flashcards.map((card) => card.hanzi))
     const uniqueNewCards = hanzis.filter((card) => !existingHanzis.has(card.hanzi))
 
@@ -227,7 +227,7 @@ export default function HomePage() {
 
     const newCards = [...flashcards, ...uniqueNewCards]
     handleSaveFlashcards(newCards)
-    setView("home")
+    if (!keepJourneyOpen) setView("home")
   }
 
   const handleRemoveCardByHanzi = (hanzi: string) => {
@@ -466,7 +466,7 @@ export default function HomePage() {
           onStudyModeChange={handleStudyModeChange}
           onStudy={() => setView("study")}
           onOpenCatalog={() => setView("catalog")}
-          onAddCategory={handleAddFromCatalog}
+          onAddCategory={(cards) => handleAddFromCatalog(cards, true)}
           onDeleteCard={handleDeleteCard}
           onExport={handleExport}
           onImport={() => document.getElementById("import-input")?.click()}
