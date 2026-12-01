@@ -778,8 +778,8 @@ export function HanziCatalog({
                   </div>
                 </section>}
                 {primaryView === "categories" && (
-                  <section className="mt-3 space-y-3" aria-labelledby="my-categories-heading">
-                    <h2 id="my-categories-heading" className="text-2xl font-bold">Minhas Categorias</h2>
+                  <section className="mt-2 space-y-2" aria-labelledby="my-categories-heading">
+                    <h2 id="my-categories-heading" className="text-2xl font-bold leading-tight">Minhas Categorias</h2>
                     <div className="flex flex-wrap items-center gap-2">
                       {customCategories.length > 0 && (
                         <TabsList className="flex h-auto w-auto flex-wrap justify-start gap-2 bg-transparent p-0">
