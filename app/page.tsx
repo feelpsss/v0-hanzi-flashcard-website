@@ -490,11 +490,7 @@ export default function HomePage() {
               <h3 className="text-xl font-semibold">Adicionar flashcards</h3>
             </div>
 
-            <section className="flex flex-col gap-4 border-b border-border py-5" aria-labelledby="add-hanzi-title">
-              <div>
-                <h4 id="add-hanzi-title" className="font-semibold">De onde deseja adicionar hanzis?</h4>
-                <p className="mt-1 text-sm text-muted-foreground">Escolha a biblioteca para pesquisar ou uma categoria pronta.</p>
-              </div>
+            <section className="flex flex-col gap-4 border-b border-border py-5" aria-label="Origem dos hanzis">
               <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Origem dos hanzis">
                 <Button type="button" variant={addSource === "library" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("library")}>
                   <Search aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
@@ -507,7 +503,7 @@ export default function HomePage() {
               </div>
             </section>
 
-            {addSource === "library" && <section className="flex flex-col gap-3 border-b border-border py-5" aria-labelledby="hanzi-search-title">
+            {addSource === "library" && <section className="flex flex-col gap-3 py-5" aria-labelledby="hanzi-search-title">
               <div>
                 <h4 id="hanzi-search-title" className="font-semibold">Pesquisar na biblioteca</h4>
                 <p className="mt-1 text-sm text-muted-foreground">Pesquise por caractere, pinyin ou significado enquanto digita.</p>
@@ -589,7 +585,7 @@ export default function HomePage() {
             </section>}
 
             {addSource === "category" && (
-              <section className="flex flex-col gap-3 border-b border-border py-5" aria-labelledby="predefined-categories-title">
+              <section className="flex flex-col gap-3 py-5" aria-labelledby="predefined-categories-title">
                 <div>
                   <h4 id="predefined-categories-title" className="font-semibold">Escolha uma categoria</h4>
                   <p className="mt-1 text-sm text-muted-foreground">Os caracteres já adicionados serão ignorados.</p>
