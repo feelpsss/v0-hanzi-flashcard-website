@@ -57,7 +57,12 @@ export function FileHanziPicker({ flashcards, onAddCards, mobile = false }: File
       if (extension === "pdf") {
         const pdfjs = await import("pdfjs-dist")
         pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString()
-        const loadingTask = pdfjs.getDocument({ data: await file.arrayBuffer() })
+        const loadingTask = pdfjs.getDocument({
+          data: await file.arrayBuffer(),
+          cMapUrl: new URL("/pdfjs/cmaps/", window.location.origin).href,
+          cMapPacked: true,
+          standardFontDataUrl: new URL("/pdfjs/standard_fonts/", window.location.origin).href,
+        })
         const pdf = await loadingTask.promise
         try {
           if (pdf.numPages > MAX_PAGES) throw new Error(`O PDF deve ter no máximo ${MAX_PAGES} páginas.`)
