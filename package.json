@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "prebuild": "node scripts/prepare-pdf-assets.mjs",
     "build": "next build",
+    "predev": "node scripts/prepare-pdf-assets.mjs",
     "dev": "next dev",
     "hanzi:data": "node scripts/hanzi-data/generate.mjs",
     "lint": "eslint .",

@@ -349,7 +349,8 @@ export default function HomePage() {
     if (direction) {
       const currentOption = document.getElementById(`${resultIdPrefix}-${selectedSearchResultIndex}`)
       const availableIndexes = hanziSearchResults.reduce<number[]>((indexes, result, index) => {
-        if (!flashcards.some((card) => card.hanzi === result.character)) indexes.push(index)
+        const option = document.getElementById(`${resultIdPrefix}-${index}`) as HTMLButtonElement | null
+        if (!flashcards.some((card) => card.hanzi === result.character) && !option?.disabled) indexes.push(index)
         return indexes
       }, [])
       if (!currentOption || availableIndexes.length === 0) return
@@ -488,7 +489,6 @@ export default function HomePage() {
           onCategoryNameChange={setFlashcardCategoryName}
           onSearchChange={handleHanziSearchChange}
           onSearchKeyDown={handleHomeSearchKeyDown}
-          onAddSearchResult={handleAddSearchResult}
           onLoadMoreResults={loadMoreHanziSearchResults}
         />
         <div className="hidden md:block">
