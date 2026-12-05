@@ -50,7 +50,9 @@ export function ListHanziPicker({ flashcards, onAddCards, initialText = "", from
   return (
     <div className="flex flex-col gap-4">
       <Field>
-        <FieldLabel htmlFor={inputId}>{fromFile ? "Revise os hanzis encontrados" : "Cole sua lista de hanzis"}</FieldLabel>
+        <h4 className="font-semibold">
+          <FieldLabel htmlFor={inputId} className="text-base font-semibold leading-normal">{fromFile ? "Revise os hanzis encontrados" : "Cole sua lista de hanzis"}</FieldLabel>
+        </h4>
         <Textarea id={inputId} value={text} onChange={(event) => setText(event.target.value)} placeholder={"Ex.: 喜欢、学习\n水 人 大"} rows={4} maxLength={30000} aria-describedby={`${inputId}-description`} />
         <FieldDescription id={`${inputId}-description`}>{fromFile ? "Corrija ou remova caracteres reconhecidos antes de adicioná-los." : "Palavras são separadas em hanzis individuais. Espaços, pontuação e caracteres repetidos são ignorados."}</FieldDescription>
       </Field>
