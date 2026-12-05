@@ -726,7 +726,7 @@ export default function HomePage() {
                     onClick={() => setIsCreatingFlashcardCategory(true)}
                     className="w-full justify-center"
                   >
-                    <FolderPlus aria-hidden="true" className="mr-2 h-4 w-4" />Transformar em categoria
+                    <FolderPlus aria-hidden="true" className="mr-2 h-4 w-4" />Criar categoria
                   </Button>
                 )}
                 <div className="grid grid-cols-2 gap-2">
