@@ -12,6 +12,7 @@ import {
   FolderOpen,
   FolderPlus,
   Library,
+  List,
   LoaderCircle,
   Plus,
   Search,
@@ -30,10 +31,11 @@ import {
 } from "@/components/ui/dialog"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
+import { ListHanziPicker } from "@/components/list-hanzi-picker"
 
 import type { Flashcard, FlashcardCategory } from "@/lib/flashcard"
 type Screen = "choices" | "journey" | null
-type JourneySource = "library" | "categories"
+type JourneySource = "library" | "categories" | "list"
 
 type MobileHomeActionsProps = {
   flashcards: Flashcard[]
@@ -239,6 +241,10 @@ export function MobileHomeActions({
               <FolderOpen aria-hidden="true" className="size-5 shrink-0" />
               <span><span className="block font-medium">De uma categoria</span><span className="block text-xs font-normal text-muted-foreground">Adicione um conjunto já criado</span></span>
             </Button>
+            <Button type="button" variant="outline" className="h-auto justify-start gap-3 py-4 text-left" onClick={() => openJourney("list")}>
+              <List aria-hidden="true" className="size-5 shrink-0" />
+              <span><span className="block font-medium">De uma lista</span><span className="block text-xs font-normal text-muted-foreground">Cole hanzis ou palavras para estudar</span></span>
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -262,7 +268,7 @@ export function MobileHomeActions({
                 <DialogDescription className="mt-1">Pesquise e revise seus hanzis sem sair desta jornada.</DialogDescription>
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-2 rounded-lg border border-border bg-muted p-1" role="tablist" aria-label="Origem dos hanzis">
+            <div className="mt-3 grid grid-cols-3 rounded-lg border border-border bg-muted p-1" role="tablist" aria-label="Origem dos hanzis">
               <button
                 id="journey-library-tab"
                 type="button"
@@ -281,10 +287,19 @@ export function MobileHomeActions({
                 onClick={() => setJourneySource("categories")}
                 className={`min-h-10 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${journeySource === "categories" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               >Categorias</button>
+              <button
+                id="journey-list-tab"
+                type="button"
+                role="tab"
+                aria-selected={journeySource === "list"}
+                aria-controls="journey-source-panel"
+                onClick={() => setJourneySource("list")}
+                className={`min-h-10 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${journeySource === "list" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >Lista</button>
             </div>
           </DialogHeader>
 
-          <div id="journey-source-panel" role="tabpanel" aria-labelledby={journeySource === "library" ? "journey-library-tab" : "journey-categories-tab"} className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
+          <div id="journey-source-panel" role="tabpanel" aria-labelledby={journeySource === "library" ? "journey-library-tab" : journeySource === "categories" ? "journey-categories-tab" : "journey-list-tab"} className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
             {journeySource === "library" ? (
               <>
                 <div className="relative shrink-0">
@@ -357,6 +372,10 @@ export function MobileHomeActions({
                   {hasMoreResults && <Button type="button" variant="outline" className="mb-2 w-full" disabled={isSearching} onClick={onLoadMoreResults}>{isSearching && <LoaderCircle aria-hidden="true" className="mr-2 size-4 animate-spin" />}Carregar mais resultados</Button>}
                 </div>
               </>
+            ) : journeySource === "list" ? (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <ListHanziPicker flashcards={flashcards} onAddCards={onAddCategory} />
+              </div>
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <CategoryHanziPicker

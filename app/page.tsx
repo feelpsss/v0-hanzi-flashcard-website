@@ -14,6 +14,7 @@ import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
 import { MobileHomeActions } from "@/components/mobile-home-actions"
 import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
+import { ListHanziPicker } from "@/components/list-hanzi-picker"
 
 export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
@@ -27,7 +28,7 @@ export default function HomePage() {
   const [hasSearchedHanzi, setHasSearchedHanzi] = useState(false)
   const [hanziSearchError, setHanziSearchError] = useState("")
   const [hasMoreHanziSearchResults, setHasMoreHanziSearchResults] = useState(false)
-  const [addSource, setAddSource] = useState<"library" | "category" | null>(null)
+  const [addSource, setAddSource] = useState<"library" | "category" | "list" | null>(null)
   const homeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
@@ -507,6 +508,10 @@ export default function HomePage() {
                   <FolderOpen aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
                   <span><span className="block">De uma categoria</span><span className="block text-xs font-normal opacity-80">Adicione um conjunto de hanzis de uma vez</span></span>
                 </Button>
+                <Button type="button" variant={addSource === "list" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("list")}>
+                  <FileText aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
+                  <span><span className="block">De uma lista</span><span className="block text-xs font-normal opacity-80">Cole hanzis ou palavras para estudar</span></span>
+                </Button>
               </div>
             </section>
 
@@ -602,6 +607,12 @@ export default function HomePage() {
                 </section>
               )}
             </section>}
+
+            {addSource === "list" && (
+              <section className="py-5" aria-label="Adicionar hanzis de uma lista">
+                <ListHanziPicker flashcards={flashcards} onAddCards={(cards) => handleAddFromCatalog(cards, true)} />
+              </section>
+            )}
 
             {addSource === "category" && (
               <section className="flex flex-col gap-3 py-5" aria-labelledby="predefined-categories-title">
