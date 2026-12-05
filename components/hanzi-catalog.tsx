@@ -640,9 +640,18 @@ export function HanziCatalog({
       : [...current, card])
   }
 
+  const selectedCartHanzi = new Set(selectedCards.map((card) => card.hanzi))
+  const batchHasCardsInCart = shiftSelectedCards.some((card) => selectedCartHanzi.has(card.hanzi))
+  const batchHasCardsToAdd = shiftSelectedCards.some((card) => !selectedCartHanzi.has(card.hanzi) && !isAlreadyAdded(card.hanzi))
+
   const addShiftSelectionToList = () => {
-    if (shiftSelectedCards.length === 0) return
     addAllCards(shiftSelectedCards)
+    setShiftSelectedCards([])
+  }
+
+  const removeShiftSelectionFromList = () => {
+    const selectedHanzi = new Set(shiftSelectedCards.map((card) => card.hanzi))
+    setSelectedCards((current) => current.filter((card) => !selectedHanzi.has(card.hanzi)))
     setShiftSelectedCards([])
   }
 
@@ -658,7 +667,11 @@ export function HanziCatalog({
   const addAllCards = (categoryCards: Flashcard[]) => {
     setSelectedCards((current) => {
       const inCart = new Set(current.map((card) => card.hanzi))
-      const newCards = categoryCards.filter((card) => !inCart.has(card.hanzi) && !isAlreadyAdded(card.hanzi))
+      const newCards = categoryCards.filter((card) => {
+        if (inCart.has(card.hanzi) || isAlreadyAdded(card.hanzi)) return false
+        inCart.add(card.hanzi)
+        return true
+      })
       return [...current, ...newCards]
     })
   }
@@ -732,7 +745,7 @@ export function HanziCatalog({
           const inCart = selectedCards.some((item) => item.hanzi === card.hanzi)
           return (
             <li key={card.hanzi} className="min-w-0" draggable onDragStart={(event) => handleCardDragStart(event, card)} onDragEnd={handleCardDragEnd}>
-              <button type="button" disabled={alreadyAdded} onClick={() => inCart ? removeCardFromCart(card.hanzi) : addCardToFlashcards(card)} aria-label={alreadyAdded ? `${card.hanzi} já adicionado` : inCart ? `Remover ${card.hanzi} da seleção` : `Selecionar ${card.hanzi}`} className="flex min-h-16 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-left text-card-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
+              <button type="button" disabled={alreadyAdded} onClick={() => inCart ? removeCardFromCart(card.hanzi) : addCardToFlashcards(card)} aria-label={alreadyAdded ? `${card.hanzi} já adicionado` : inCart ? `Remover ${card.hanzi} da seleção` : `Selecionar ${card.hanzi}`} className={cn("flex min-h-16 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-left text-card-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60", !alreadyAdded && !inCart && "hover:bg-accent hover:text-accent-foreground")}>
                 <span className="flex min-w-0 items-center gap-2"><span lang="zh" className="hanzi-display text-2xl leading-none">{card.hanzi}</span>{card.pinyin && <span className="truncate text-sm text-muted-foreground">{card.pinyin}</span>}</span>
                 {alreadyAdded || inCart ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Plus aria-hidden="true" className="size-4 shrink-0" />}
               </button>
@@ -757,8 +770,9 @@ export function HanziCatalog({
             onDragStart={(event) => handleCardDragStart(event, card)}
             onDragEnd={handleCardDragEnd}
             className={cn(
-              "group flex h-44 flex-col rounded-lg border-2 bg-card p-3 transition-shadow hover:shadow-lg",
-              alreadyAdded ? "border-green-500/60" : "border-border hover:border-primary/50",
+              "flex h-44 flex-col rounded-lg border-2 bg-card p-3 transition-shadow",
+              alreadyAdded ? "border-green-500/60" : "border-border",
+              !alreadyAdded && !inCart && !isShiftSelected && "hover:border-primary/50 hover:shadow-lg",
               inCart && "border-primary ring-1 ring-primary/30",
               isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30",
             )}
@@ -783,10 +797,10 @@ export function HanziCatalog({
               disabled={alreadyAdded}
               aria-label={alreadyAdded ? `${card.hanzi} já adicionado aos flashcards` : inCart ? `Remover ${card.hanzi} da seleção` : `Selecionar ${card.hanzi}`}
               onClick={() => inCart ? removeCardFromCart(card.hanzi) : addCardToFlashcards(card)}
-              className="group mt-auto w-full justify-center"
+              className={cn("mt-auto w-full justify-center", inCart && "hover:bg-secondary hover:text-secondary-foreground", isShiftSelected && !inCart && !alreadyAdded && "hover:bg-primary hover:text-primary-foreground")}
             >
-              {alreadyAdded ? <Check data-icon="inline-start" /> : inCart ? <><Check data-icon="inline-start" className="group-hover:hidden group-focus-visible:hidden" /><X data-icon="inline-start" className="hidden group-hover:inline group-focus-visible:inline" /></> : <Plus data-icon="inline-start" />}
-              {alreadyAdded ? "Adicionado" : inCart ? <><span className="group-hover:hidden group-focus-visible:hidden">Adicionado</span><span className="hidden group-hover:inline group-focus-visible:inline">Remover</span></> : "Selecionar"}
+              {alreadyAdded ? <Check data-icon="inline-start" /> : inCart ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+              {alreadyAdded ? "Adicionado" : inCart ? "Remover" : "Selecionar"}
             </Button>
           </article>
         )
@@ -814,7 +828,7 @@ export function HanziCatalog({
                 draggable
                 onDragStart={(event) => handleCardDragStart(event, entry)}
                 onDragEnd={handleCardDragEnd}
-                className={cn("flex h-44 flex-col rounded-lg border-2 border-border bg-card p-3 transition-all hover:border-primary/50 hover:shadow-lg", inCart && "border-primary ring-1 ring-primary/30", isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30")}
+                className={cn("flex h-44 flex-col rounded-lg border-2 border-border bg-card p-3 transition-shadow", !alreadyAdded && !inCart && !isShiftSelected && "hover:border-primary/50 hover:shadow-lg", inCart && "border-primary ring-1 ring-primary/30", isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30")}
               >
                 <button
                   type="button"
@@ -834,10 +848,10 @@ export function HanziCatalog({
                   disabled={alreadyAdded}
                   aria-label={alreadyAdded ? `${entry.character} já adicionado aos flashcards` : inCart ? `Remover ${entry.character} da seleção` : `Selecionar ${entry.character}`}
                   onClick={() => inCart ? removeCardFromCart(entry.character) : addCardToFlashcards(card)}
-                  className="group mt-auto w-full justify-center"
+                  className={cn("mt-auto w-full justify-center", inCart && "hover:bg-secondary hover:text-secondary-foreground", isShiftSelected && !inCart && !alreadyAdded && "hover:bg-primary hover:text-primary-foreground")}
                 >
-                  {alreadyAdded ? <Check data-icon="inline-start" /> : inCart ? <><Check data-icon="inline-start" className="group-hover:hidden group-focus-visible:hidden" /><X data-icon="inline-start" className="hidden group-hover:inline group-focus-visible:inline" /></> : <Plus data-icon="inline-start" />}
-                  {alreadyAdded ? "Adicionado" : inCart ? <><span className="group-hover:hidden group-focus-visible:hidden">Adicionado</span><span className="hidden group-hover:inline group-focus-visible:inline">Remover</span></> : "Selecionar"}
+                  {alreadyAdded ? <Check data-icon="inline-start" /> : inCart ? <X data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
+                  {alreadyAdded ? "Adicionado" : inCart ? "Remover" : "Selecionar"}
                 </Button>
               </article>
             )
@@ -1379,22 +1393,30 @@ export function HanziCatalog({
 
       {shiftSelectedCards.length > 0 && (
         <div className="fixed inset-x-0 bottom-5 z-50 hidden justify-center px-4 lg:flex">
-          <div className="flex w-full max-w-xl items-center justify-between gap-6 rounded-2xl border bg-background/95 px-5 py-3 shadow-xl backdrop-blur supports-[backdrop-filter]:bg-background/85">
+          <div className="flex w-full max-w-2xl items-center justify-between gap-6 rounded-2xl border bg-background/95 px-5 py-3 shadow-xl backdrop-blur supports-[backdrop-filter]:bg-background/85">
             <p aria-live="polite" className="text-sm font-medium">
               {shiftSelectedCards.length} {shiftSelectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
             </p>
-  <div className="flex items-center gap-2">
-  <Button type="button" variant="ghost" onClick={() => setShiftSelectedCards([])}>
-  Limpar seleção
-  </Button>
-  <Button type="button" onClick={addShiftSelectionToList}>
-  <Plus data-icon="inline-start" />
-  Adicionar à lista
-  </Button>
-  </div>
-  </div>
-  </div>
-  )}
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="ghost" onClick={() => setShiftSelectedCards([])}>
+                Limpar seleção
+              </Button>
+              {batchHasCardsInCart && (
+                <Button type="button" variant="outline" onClick={removeShiftSelectionFromList}>
+                  <X data-icon="inline-start" />
+                  Remover todos
+                </Button>
+              )}
+              {batchHasCardsToAdd && (
+                <Button type="button" onClick={addShiftSelectionToList}>
+                  <Plus data-icon="inline-start" />
+                  Adicionar todos
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-3 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex w-full max-w-7xl items-center gap-3">
