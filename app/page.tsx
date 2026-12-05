@@ -431,7 +431,7 @@ export default function HomePage() {
   if (view === "catalog") {
     return (
       <HanziCatalog
-        onAddCards={handleAddFromCatalog}
+        onAddCards={(cards) => handleAddFromCatalog(cards, true)}
         onClose={() => {
           refreshCustomCategories()
           setView("home")
