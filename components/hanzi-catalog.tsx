@@ -71,57 +71,113 @@ export function HanziCatalog({
   const customSearchRequestsRef = useRef(new Map<string, number>())
   const [dragOverCategoryId, setDragOverCategoryId] = useState<string | null>(null)
   const [dragOverCart, setDragOverCart] = useState(false)
-  const [selectionBox, setSelectionBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
-  const selectionGesture = useRef<{ x: number; y: number; pointerId: number; initial: Flashcard[]; cards: Flashcard[]; active: boolean } | null>(null)
+  const selectionBoxRef = useRef<HTMLDivElement>(null)
+  const selectionGesture = useRef<{
+    x: number
+    y: number
+    pointerId: number
+    active: boolean
+    initial: Map<string, Flashcard>
+    selected: Map<string, Flashcard>
+    items: { element: HTMLElement; card: Flashcard; left: number; top: number; right: number; bottom: number; highlighted: boolean }[]
+    frame: number | null
+    currentX: number
+    currentY: number
+  } | null>(null)
   const suppressSelectionClick = useRef(false)
 
-  const selectionGridHandlers = (cards: Flashcard[]) => ({
+  const updateSelectionPreview = () => {
+    const gesture = selectionGesture.current
+    if (!gesture?.active) return
+    gesture.frame = null
+    const left = Math.min(gesture.x, gesture.currentX)
+    const top = Math.min(gesture.y, gesture.currentY)
+    const right = Math.max(gesture.x, gesture.currentX)
+    const bottom = Math.max(gesture.y, gesture.currentY)
+    const box = selectionBoxRef.current
+    if (box) {
+      box.style.display = "block"
+      box.style.left = `${left - window.scrollX}px`
+      box.style.top = `${top - window.scrollY}px`
+      box.style.width = `${right - left}px`
+      box.style.height = `${bottom - top}px`
+    }
+    const selected = new Map(gesture.initial)
+    for (const item of gesture.items) {
+      const intersects = item.right >= left && item.left <= right && item.bottom >= top && item.top <= bottom
+      if (intersects) selected.set(item.card.hanzi, item.card)
+      const highlight = intersects && !gesture.initial.has(item.card.hanzi)
+      if (highlight !== item.highlighted) {
+        item.element.classList.toggle("border-amber-500", highlight)
+        item.element.classList.toggle("ring-2", highlight)
+        item.element.classList.toggle("ring-amber-500/30", highlight)
+        item.highlighted = highlight
+      }
+    }
+    gesture.selected = selected
+  }
+
+  const finishSelection = (commit: boolean) => {
+    const gesture = selectionGesture.current
+    if (!gesture) return
+    if (gesture.frame !== null) cancelAnimationFrame(gesture.frame)
+    if (gesture.active && commit) updateSelectionPreview()
+    for (const item of gesture.items) {
+      if (item.highlighted) item.element.classList.remove("border-amber-500", "ring-2", "ring-amber-500/30")
+    }
+    if (selectionBoxRef.current) selectionBoxRef.current.style.display = "none"
+    if (gesture.active && commit) {
+      setShiftSelectedCards(Array.from(gesture.selected.values()))
+      suppressSelectionClick.current = true
+      window.setTimeout(() => { suppressSelectionClick.current = false }, 0)
+    }
+    selectionGesture.current = null
+  }
+
+  const selectionHandlers = {
     onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
       if (event.pointerType !== "mouse" || event.button !== 0 || event.shiftKey) return
       const target = event.target as HTMLElement
+      if (target.closest("aside, footer, [role='dialog'], input, textarea, select, a, [contenteditable='true']")) return
       const article = target.closest<HTMLElement>("[data-selection-hanzi]")
       const hanzi = article?.dataset.selectionHanzi
       if (hanzi && (shiftSelectedCards.some((card) => card.hanzi === hanzi) || selectedCards.some((card) => card.hanzi === hanzi))) return
       if (target.closest("button") && !article) return
-      selectionGesture.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId, initial: shiftSelectedCards, cards, active: false }
+      const initial = new Map(shiftSelectedCards.map((card) => [card.hanzi, card]))
+      selectionGesture.current = { x: event.pageX, y: event.pageY, pointerId: event.pointerId, initial, selected: initial, items: [], active: false, frame: null, currentX: event.pageX, currentY: event.pageY }
     },
     onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => {
       const gesture = selectionGesture.current
       if (!gesture || gesture.pointerId !== event.pointerId) return
-      if (!gesture.active && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 6) return
+      if (!gesture.active && Math.hypot(event.pageX - gesture.x, event.pageY - gesture.y) < 6) return
       if (!gesture.active) {
         gesture.active = true
         event.currentTarget.setPointerCapture(event.pointerId)
+        window.getSelection()?.removeAllRanges()
+        const cards = new Map<string, Flashcard>()
+        Object.values(hanziCatalog).flat().forEach((card) => cards.set(card.hanzi, card))
+        broadResults.forEach((entry) => cards.set(entry.character, { hanzi: entry.character, pinyin: entry.pinyin.join(", "), meaning: entry.meanings.join("; ") }))
+        const alreadyAdded = new Set((onRemoveCard ? existingFlashcards : flashcards).map((card) => card.hanzi))
+        event.currentTarget.querySelectorAll<HTMLElement>("[data-selection-hanzi]").forEach((element) => {
+          const card = cards.get(element.dataset.selectionHanzi ?? "")
+          const rect = element.getBoundingClientRect()
+          if (!card || alreadyAdded.has(card.hanzi) || !rect.width || !rect.height) return
+          gesture.items.push({ element, card, left: rect.left + window.scrollX, top: rect.top + window.scrollY, right: rect.right + window.scrollX, bottom: rect.bottom + window.scrollY, highlighted: false })
+        })
       }
       event.preventDefault()
-      const left = Math.min(gesture.x, event.clientX)
-      const top = Math.min(gesture.y, event.clientY)
-      const right = Math.max(gesture.x, event.clientX)
-      const bottom = Math.max(gesture.y, event.clientY)
-      setSelectionBox({ left, top, width: right - left, height: bottom - top })
-      const selected = new Map(gesture.initial.map((card) => [card.hanzi, card]))
-      const cardsByHanzi = new Map(gesture.cards.map((card) => [card.hanzi, card]))
-      event.currentTarget.querySelectorAll<HTMLElement>("[data-selection-hanzi]").forEach((element) => {
-        const rect = element.getBoundingClientRect()
-        const card = cardsByHanzi.get(element.dataset.selectionHanzi ?? "")
-        if (card && !isAlreadyAdded(card.hanzi) && rect.right >= left && rect.left <= right && rect.bottom >= top && rect.top <= bottom) selected.set(card.hanzi, card)
-      })
-      setShiftSelectedCards(Array.from(selected.values()))
+      gesture.currentX = event.pageX
+      gesture.currentY = event.pageY
+      if (gesture.frame === null) gesture.frame = requestAnimationFrame(updateSelectionPreview)
     },
     onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => {
       const gesture = selectionGesture.current
       if (!gesture || gesture.pointerId !== event.pointerId) return
-      if (gesture.active) {
-        suppressSelectionClick.current = true
-        window.setTimeout(() => { suppressSelectionClick.current = false }, 0)
-      }
-      selectionGesture.current = null
-      setSelectionBox(null)
+      gesture.currentX = event.pageX
+      gesture.currentY = event.pageY
+      finishSelection(true)
     },
-    onPointerCancel: () => {
-      selectionGesture.current = null
-      setSelectionBox(null)
-    },
+    onPointerCancel: () => finishSelection(false),
     onClickCapture: (event: React.MouseEvent<HTMLDivElement>) => {
       if (suppressSelectionClick.current) {
         event.preventDefault()
@@ -129,7 +185,7 @@ export function HanziCatalog({
         suppressSelectionClick.current = false
       }
     },
-  })
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -660,7 +716,7 @@ export function HanziCatalog({
   )
 
   const renderCardGrid = (cards: Flashcard[]) => (
-    <div className="grid select-none grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5" {...selectionGridHandlers(filterCards(cards))}>
+    <div className="grid select-none grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
       {filterCards(cards).map((card) => {
         const alreadyAdded = isAlreadyAdded(card.hanzi)
         const inCart = selectedCards.some((item) => item.hanzi === card.hanzi)
@@ -720,7 +776,7 @@ export function HanziCatalog({
 
     return (
       <div className="flex flex-col gap-4">
-        <div className="grid select-none grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5" {...selectionGridHandlers(broadResults.map((entry) => ({ hanzi: entry.character, pinyin: entry.pinyin.join(", "), meaning: entry.meanings.join("; ") })))}>
+        <div className="grid select-none grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
           {broadResults.map((entry) => {
             const alreadyAdded = isAlreadyAdded(entry.character)
             const inCart = selectedCards.some((item) => item.hanzi === entry.character)
@@ -777,9 +833,9 @@ export function HanziCatalog({
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground" {...selectionHandlers}>
       <Toaster position="top-right" richColors />
-      {selectionBox && <div aria-hidden="true" className="pointer-events-none fixed z-50 border border-primary bg-primary/15" style={selectionBox} />}
+      <div ref={selectionBoxRef} aria-hidden="true" className="pointer-events-none fixed z-50 hidden border border-primary bg-primary/15" />
       <header className="border-b bg-background">
         <div className="container mx-auto flex items-center gap-4 px-4 py-4">
           <Button variant="ghost" onClick={onClose} aria-label="Voltar">
