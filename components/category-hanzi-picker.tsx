@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react"
 import useSWR from "swr"
-import { Check, Plus } from "lucide-react"
+import { ArrowLeft, Check, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { HANZI_CATALOG_REFERENCES, HSK_LEVELS } from "@/lib/hanzi-data"
 
@@ -13,9 +13,10 @@ type CategoryHanziPickerProps = {
   flashcards: Flashcard[]
   onAddCards: (cards: Flashcard[]) => void
   onCreateCategory: () => void
+  mobile?: boolean
 }
 
-export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCreateCategory }: CategoryHanziPickerProps) {
+export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCreateCategory, mobile = false }: CategoryHanziPickerProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const sectionId = useId()
   const selectedLevel = HSK_LEVELS.find((level) => selectedCategoryId === `platform-${level}`)
@@ -38,6 +39,7 @@ export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCrea
 
   return (
     <div className="flex flex-col gap-4">
+      {(!mobile || !selectedCategory) && <>
       <div className="grid gap-2 sm:grid-cols-2" aria-label="Categorias disponíveis">
         {allCategories.map((category) => (
           <Button
@@ -47,7 +49,7 @@ export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCrea
             className="h-auto min-h-14 justify-between gap-3 py-3 text-left"
             aria-expanded={selectedCategoryId === category.id}
             aria-controls={selectedCategoryId === category.id ? sectionId : undefined}
-            onClick={() => setSelectedCategoryId((current) => current === category.id ? null : category.id)}
+            onClick={(event) => { if (mobile) event.currentTarget.closest("[data-journey-scroll]")?.scrollTo({ top: 0 }); setSelectedCategoryId((current) => current === category.id ? null : category.id) }}
           >
             <span className="min-w-0 truncate">{category.name}</span>
             <span className="shrink-0 text-xs text-muted-foreground">{category.count} {category.count === 1 ? "hanzi" : "hanzis"}</span>
@@ -56,9 +58,11 @@ export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCrea
       </div>
 
       <Button type="button" variant="outline" size="sm" className="w-fit" onClick={onCreateCategory}>Criar categoria</Button>
+      </>}
 
       {selectedCategory && (
-        <section id={sectionId} aria-label={`Hanzis da categoria ${selectedCategory.name}`} className="flex flex-col gap-3 border-t border-border pt-4">
+        <section id={sectionId} aria-label={`Hanzis da categoria ${selectedCategory.name}`} className={mobile ? "flex flex-col gap-3" : "flex flex-col gap-3 border-t border-border pt-4"}>
+          {mobile && <Button type="button" variant="ghost" className="w-fit -ml-3" onClick={() => setSelectedCategoryId(null)}><ArrowLeft aria-hidden="true" /> Voltar para categorias</Button>}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h4 className="break-words font-semibold">Hanzis de {selectedCategory.name}</h4>
@@ -77,7 +81,7 @@ export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCrea
           ) : selectedCategory.cards.length === 0 ? (
             <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Esta categoria ainda não tem hanzis.</p>
           ) : (
-            <ul className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" aria-label={`Hanzis de ${selectedCategory.name}`}>
+            <ul className={mobile ? "grid grid-cols-2 gap-2" : "grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3"} aria-label={`Hanzis de ${selectedCategory.name}`}>
               {selectedCategory.cards.map((card, index) => {
                 const alreadyAdded = addedHanzis.has(card.hanzi)
                 return (

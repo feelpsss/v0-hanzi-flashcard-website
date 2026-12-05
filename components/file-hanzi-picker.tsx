@@ -9,13 +9,14 @@ import type { Flashcard } from "@/lib/flashcard"
 type FileHanziPickerProps = {
   flashcards: Flashcard[]
   onAddCards: (cards: Flashcard[]) => void
+  mobile?: boolean
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024
 const MAX_PAGES = 20
 const HANZI = /\p{Script=Han}/u
 
-export function FileHanziPicker({ flashcards, onAddCards }: FileHanziPickerProps) {
+export function FileHanziPicker({ flashcards, onAddCards, mobile = false }: FileHanziPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const operationRef = useRef(0)
   const [fileName, setFileName] = useState("")
@@ -120,8 +121,7 @@ export function FileHanziPicker({ flashcards, onAddCards }: FileHanziPickerProps
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <h4 className="font-semibold">Encontre hanzis em um arquivo</h4>
-        <p className="text-sm leading-relaxed text-muted-foreground">Envie um TXT, CSV, MD, JSON, DOCX, PDF ou imagem (PNG, JPG, WEBP ou BMP), de até 10 MB. PDFs podem ter até 20 páginas.</p>
-        <p className="text-sm leading-relaxed text-muted-foreground">O arquivo é lido no seu dispositivo e não é armazenado. Imagens e páginas sem texto chinês selecionável usam OCR; revise o resultado. Na primeira utilização, o OCR baixa modelos pela internet. Apenas os hanzis encontrados são consultados na biblioteca.</p>
+        {mobile ? <p className="text-sm leading-relaxed text-muted-foreground">Envie um documento ou imagem de até 10 MB. PDFs podem ter até 20 páginas. Imagens usam reconhecimento de texto e podem exigir internet.</p> : <><p className="text-sm leading-relaxed text-muted-foreground">Envie um TXT, CSV, MD, JSON, DOCX, PDF ou imagem (PNG, JPG, WEBP ou BMP), de até 10 MB. PDFs podem ter até 20 páginas.</p><p className="text-sm leading-relaxed text-muted-foreground">O arquivo é lido no seu dispositivo e não é armazenado. Imagens e páginas sem texto chinês selecionável usam OCR; revise o resultado. Na primeira utilização, o OCR baixa modelos pela internet. Apenas os hanzis encontrados são consultados na biblioteca.</p></>}
       </div>
       <input ref={inputRef} type="file" className="sr-only" aria-label="Escolher arquivo com hanzis" accept=".txt,.csv,.md,.json,.docx,.pdf,.png,.jpg,.jpeg,.webp,.bmp" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void readFile(file) }} />
       <div className="flex flex-wrap items-center gap-3">
@@ -133,7 +133,7 @@ export function FileHanziPicker({ flashcards, onAddCards }: FileHanziPickerProps
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {characters === "" && <p className="text-sm text-muted-foreground">Nenhum hanzi encontrado. Confira o arquivo ou tente uma imagem mais nítida.</p>}
       </div>
-      {characters && <ListHanziPicker key={`${fileName}-${characters}`} flashcards={flashcards} onAddCards={onAddCards} initialText={characters} fromFile />}
+      {characters && <ListHanziPicker key={`${fileName}-${characters}`} flashcards={flashcards} onAddCards={onAddCards} initialText={characters} fromFile mobile={mobile} />}
     </div>
   )
 }
