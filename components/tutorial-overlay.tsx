@@ -72,7 +72,7 @@ export function TutorialOverlay({ onClose, studyMode }: TutorialOverlayProps) {
                 <p className="font-semibold text-lg">Como funciona o flashcard?</p>
                 <p className="text-muted-foreground">
                   Clique no card ou pressione <kbd className="px-2 py-1 bg-muted rounded text-sm">Espaço</kbd> para
-                  {studyMode === "writing" ? " revelar o Hanzi." : " revelar o pinyin e o significado."}
+                  {studyMode === "writing" ? " revelar o Hanzi." : " revelar o pinyin."}
                 </p>
               </div>
             </div>
@@ -128,7 +128,7 @@ export function TutorialOverlay({ onClose, studyMode }: TutorialOverlayProps) {
               <div className="text-center space-y-2">
                 <p className="font-semibold text-lg">Precisa parar?</p>
                 <p className="text-muted-foreground">
-                  Pressione <kbd className="px-2 py-1 bg-muted rounded text-sm">ESC</kbd> ou clique em "Encerrar estudo"
+                  Pressione <kbd className="px-2 py-1 bg-muted rounded text-sm">ESC</kbd> ou clique em &quot;Encerrar estudo&quot;
                   para ver seus resultados até o momento.
                 </p>
               </div>

@@ -1,25 +1,26 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useEffectEvent } from "react"
+import type { Flashcard, StudyResults } from "@/lib/flashcard"
 import { Button } from "@/components/ui/button"
 import { ArrowLeft, ArrowRight, RotateCw, HelpCircle, Loader2 } from "lucide-react"
 import { useSwipeable } from "react-swipeable"
 import { TutorialOverlay } from "./tutorial-overlay"
 
 interface StudyModeProps {
-  flashcards: any[]
-  onComplete: (results: any) => void
+  flashcards: Flashcard[]
+  onComplete: (results: StudyResults) => void
   onBack: () => void
   darkMode: boolean
   studyMode: "reading" | "writing"
 }
 
-export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyModeProps) {
+export function StudyMode({ flashcards, onComplete, studyMode }: StudyModeProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isFlipped, setIsFlipped] = useState(false)
-  const [correct, setCorrect] = useState<any[]>([])
-  const [incorrect, setIncorrect] = useState<any[]>([])
-  const [shuffledCards, setShuffledCards] = useState<any[]>([])
+  const [correct, setCorrect] = useState<Flashcard[]>([])
+  const [incorrect, setIncorrect] = useState<Flashcard[]>([])
+  const [shuffledCards, setShuffledCards] = useState<Flashcard[]>([])
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [showTutorial, setShowTutorial] = useState(false)
   const [showQuitModal, setShowQuitModal] = useState(false)
@@ -27,44 +28,21 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
   const [exitDirection, setExitDirection] = useState<"left" | "right" | null>(null)
 
   useEffect(() => {
-    const shuffled = [...flashcards].sort(() => Math.random() - 0.5)
-    setShuffledCards(shuffled)
-
-    const hasSeenTutorial = localStorage.getItem("hanzi-tutorial-seen")
-    if (!hasSeenTutorial) {
-      setShowTutorial(true)
-    }
+    const timer = window.setTimeout(() => {
+      const shuffled = [...flashcards].sort(() => Math.random() - 0.5)
+      setShuffledCards(shuffled)
+      if (!localStorage.getItem("hanzi-tutorial-seen")) setShowTutorial(true)
+    }, 0)
+    return () => window.clearTimeout(timer)
   }, [flashcards])
 
   useEffect(() => {
-    setIsTransitioning(true)
-    setIsFlipped(false)
-
     const timer = setTimeout(() => {
       setIsTransitioning(false)
     }, 50)
 
     return () => clearTimeout(timer)
   }, [currentIndex])
-
-  useEffect(() => {
-    const handleKeyPress = (e: KeyboardEvent) => {
-      if (e.code === "Escape") {
-        e.preventDefault()
-        handleQuitStudy()
-      } else if (e.code === "Space" && !isFlipped) {
-        e.preventDefault()
-        setIsFlipped(true)
-      } else if (e.code === "ArrowRight" && isFlipped) {
-        handleCorrect()
-      } else if (e.code === "ArrowLeft" && isFlipped) {
-        handleIncorrect()
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyPress)
-    return () => window.removeEventListener("keydown", handleKeyPress)
-  }, [isFlipped, currentIndex])
 
   const swipeHandlers = useSwipeable({
     onSwipedLeft: () => {
@@ -101,12 +79,13 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
     }, 300)
   }
 
-  const moveToNext = (currentCorrect: any[], currentIncorrect: any[]) => {
+  const moveToNext = (currentCorrect: Flashcard[], currentIncorrect: Flashcard[]) => {
     if (currentIndex + 1 >= shuffledCards.length) {
       onComplete({ correct: currentCorrect, incorrect: currentIncorrect, unstudied: [] })
     } else {
       setIsTransitioning(true)
       setTimeout(() => {
+        setIsFlipped(false)
         setCurrentIndex(currentIndex + 1)
       }, 100)
     }
@@ -115,6 +94,26 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
   const handleQuitStudy = () => {
     setShowQuitModal(true)
   }
+
+  const handleKeyPress = useEffectEvent((e: KeyboardEvent) => {
+    if (e.code === "Escape") {
+      e.preventDefault()
+      handleQuitStudy()
+    } else if (e.code === "Space" && !isFlipped) {
+      e.preventDefault()
+      setIsFlipped(true)
+    } else if (e.code === "ArrowRight" && isFlipped) {
+      handleCorrect()
+    } else if (e.code === "ArrowLeft" && isFlipped) {
+      handleIncorrect()
+    }
+  })
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => handleKeyPress(event)
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [])
 
   const handleConfirmQuit = () => {
     setIsProcessing(true)
@@ -245,18 +244,17 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
                       >
                         <div className="text-center">
                           {studyMode === "reading" ? (
-                            <div className="text-8xl mb-8" style={{ fontFamily: "serif" }}>
+                            <div className="hanzi-display mb-8 text-8xl">
                               {currentCard.hanzi}
                             </div>
                           ) : (
-                            <div className="text-center space-y-4 mb-8">
-                              <div className="text-3xl font-semibold text-foreground">{currentCard.meaning}</div>
-                              {currentCard.pinyin && <div className="text-xl text-primary">{currentCard.pinyin}</div>}
+                            <div className="mb-8 text-center">
+                              {currentCard.pinyin && <div className="text-3xl font-semibold text-primary">{currentCard.pinyin}</div>}
                             </div>
                           )}
                           <div className="text-sm text-muted-foreground flex items-center justify-center gap-2">
                             <RotateCw className="h-4 w-4" />
-                            Pressione <kbd className="px-2 py-1 bg-muted rounded">Espaço</kbd> ou toque para revelar {studyMode === "writing" ? "o Hanzi." : "o pinyin e o significado."}
+                            Pressione <kbd className="px-2 py-1 bg-muted rounded">Espaço</kbd> ou toque para revelar {studyMode === "writing" ? "o Hanzi." : "o pinyin."}
                           </div>
                         </div>
                       </div>
@@ -272,7 +270,7 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
                         <div className="text-center space-y-4">
                           {studyMode === "writing" ? (
                             <>
-                              <div className="text-7xl mb-4" style={{ fontFamily: "serif" }}>
+                              <div className="hanzi-display mb-4 text-7xl">
                                 {currentCard.hanzi}
                               </div>
                               {currentCard.pinyin && (
@@ -281,13 +279,12 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
                             </>
                           ) : (
                             <>
-                              <div className="text-6xl mb-4" style={{ fontFamily: "serif" }}>
+                              <div className="hanzi-display mb-4 text-6xl">
                                 {currentCard.hanzi}
                               </div>
                               {currentCard.pinyin && (
                                 <div className="text-2xl text-primary font-semibold">{currentCard.pinyin}</div>
                               )}
-                              <div className="text-xl text-muted-foreground">{currentCard.meaning}</div>
                             </>
                           )}
                         </div>
@@ -297,7 +294,7 @@ export function StudyMode({ flashcards, onComplete, onBack, studyMode }: StudyMo
 
                   {!isActive && (
                     <div className="w-full h-full flex items-center justify-center" style={{ minHeight: "400px" }}>
-                      <div className="text-6xl opacity-50" style={{ fontFamily: "serif" }}>
+                      <div className="hanzi-display text-6xl opacity-50">
                         {card.hanzi}
                       </div>
                     </div>

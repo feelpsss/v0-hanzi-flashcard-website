@@ -6,18 +6,21 @@ import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PinyinToneInput } from "@/components/pinyin-tone-input"
-import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
+import { Moon, Sun, BookOpen, Plus, Check, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
+import type { Flashcard, FlashcardCategory, StudyResults } from "@/lib/flashcard"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
 import { MobileHomeActions } from "@/components/mobile-home-actions"
+import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
+import { ListHanziPicker } from "@/components/list-hanzi-picker"
 
 export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
   const [studyMode, setStudyMode] = useState<"reading" | "writing" | null>(null)
   const [view, setView] = useState<"home" | "study" | "results" | "catalog">("home")
-  const [flashcards, setFlashcards] = useState<any[]>([])
+  const [flashcards, setFlashcards] = useState<Flashcard[]>([])
   const [hanziSearchQuery, setHanziSearchQuery] = useState("")
   const [hanziSearchResults, setHanziSearchResults] = useState<HanziCharacterSearchResult[]>([])
   const [selectedSearchResultIndex, setSelectedSearchResultIndex] = useState(-1)
@@ -25,22 +28,23 @@ export default function HomePage() {
   const [hasSearchedHanzi, setHasSearchedHanzi] = useState(false)
   const [hanziSearchError, setHanziSearchError] = useState("")
   const [hasMoreHanziSearchResults, setHasMoreHanziSearchResults] = useState(false)
-  const [isHanziSearchDropdownOpen, setIsHanziSearchDropdownOpen] = useState(false)
-  const [addSource, setAddSource] = useState<"library" | "category" | null>(null)
-  const homeSearchDropdownRef = useRef<HTMLDivElement>(null)
+  const [addSource, setAddSource] = useState<"library" | "category" | "list" | null>(null)
   const homeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
-  const [customCategories, setCustomCategories] = useState<{ id: string; name: string; cards: any[] }[]>([])
+  const [customCategories, setCustomCategories] = useState<FlashcardCategory[]>([])
   const [isCreatingFlashcardCategory, setIsCreatingFlashcardCategory] = useState(false)
   const [flashcardCategoryName, setFlashcardCategoryName] = useState("")
   const [studyingErrors, setStudyingErrors] = useState(false)
-  const [studyResults, setStudyResults] = useState<any>(null)
+  const [studyResults, setStudyResults] = useState<StudyResults | null>(null)
   const [showImportModal, setShowImportModal] = useState(false)
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null)
   const [showClearAllModal, setShowClearAllModal] = useState(false)
 
   useEffect(() => {
+    let active = true
+    Promise.resolve().then(() => {
+    if (!active) return
     const savedDarkMode = localStorage.getItem("darkMode") === "true"
     setDarkMode(savedDarkMode)
     const savedStudyMode = localStorage.getItem("studyMode")
@@ -69,25 +73,14 @@ export default function HomePage() {
         setCustomCategories([])
       }
     }
+    })
+    return () => { active = false }
   }, [])
 
   useEffect(() => () => {
     if (homeSearchTimerRef.current) clearTimeout(homeSearchTimerRef.current)
     homeSearchControllerRef.current?.abort()
   }, [])
-
-  useEffect(() => {
-    if (!isHanziSearchDropdownOpen) return
-
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!homeSearchDropdownRef.current?.contains(event.target as Node)) {
-        setIsHanziSearchDropdownOpen(false)
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown)
-    return () => document.removeEventListener("pointerdown", handlePointerDown)
-  }, [isHanziSearchDropdownOpen])
 
   useEffect(() => {
     if (selectedSearchResultIndex < 0) return
@@ -105,12 +98,12 @@ export default function HomePage() {
     }
   }
 
-  const handleSaveFlashcards = (cards: any[]) => {
+  const handleSaveFlashcards = (cards: Flashcard[]) => {
     setFlashcards(cards)
     localStorage.setItem("hanziFlashcards", JSON.stringify(cards))
   }
 
-  const handleStudyComplete = (results: any) => {
+  const handleStudyComplete = (results: StudyResults) => {
     setStudyResults(results)
     setView("results")
   }
@@ -189,7 +182,7 @@ export default function HomePage() {
           setStudyMode(data.studyMode)
           localStorage.setItem("studyMode", data.studyMode)
         }
-      } catch (error) {
+      } catch {
         alert("Erro ao importar arquivo")
       }
     }
@@ -228,7 +221,7 @@ export default function HomePage() {
     setShowClearAllModal(false)
   }
 
-  const handleAddFromCatalog = (hanzis: any[], keepJourneyOpen = false) => {
+  const handleAddFromCatalog = (hanzis: Flashcard[], keepJourneyOpen = false) => {
     const existingHanzis = new Set(flashcards.map((card) => card.hanzi))
     const uniqueNewCards = hanzis.filter((card) => !existingHanzis.has(card.hanzi))
 
@@ -341,11 +334,6 @@ export default function HomePage() {
 
   const handleHomeSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (event.key === "Escape") {
-      setIsHanziSearchDropdownOpen(false)
-      return
-    }
-
     const resultIdPrefix = event.currentTarget.dataset.searchSurface === "mobile"
       ? "mobile-home-hanzi-search-result"
       : "home-hanzi-search-result"
@@ -402,7 +390,7 @@ export default function HomePage() {
   }
 
   if (view === "study" && studyMode !== null) {
-    const cardsToStudy = studyingErrors && studyResults?.incorrect?.length > 0 ? studyResults.incorrect : sessionFlashcards
+    const cardsToStudy = studyingErrors && studyResults && studyResults.incorrect.length > 0 ? studyResults.incorrect : sessionFlashcards
 
     return (
         <StudyMode
@@ -418,7 +406,7 @@ export default function HomePage() {
     )
   }
 
-  if (view === "results") {
+  if (view === "results" && studyResults) {
     return (
       <ResultsScreen
         results={studyResults}
@@ -520,6 +508,10 @@ export default function HomePage() {
                   <FolderOpen aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
                   <span><span className="block">De uma categoria</span><span className="block text-xs font-normal opacity-80">Adicione um conjunto de hanzis de uma vez</span></span>
                 </Button>
+                <Button type="button" variant={addSource === "list" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("list")}>
+                  <FileText aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
+                  <span><span className="block">De uma lista</span><span className="block text-xs font-normal opacity-80">Cole hanzis ou palavras para estudar</span></span>
+                </Button>
               </div>
             </section>
 
@@ -528,7 +520,7 @@ export default function HomePage() {
                 <h4 id="hanzi-search-title" className="font-semibold">Pesquisar na biblioteca</h4>
                 <p className="mt-1 text-sm text-muted-foreground">Pesquise por caractere, pinyin ou significado enquanto digita.</p>
               </div>
-              <div ref={homeSearchDropdownRef} className="relative">
+              <div className="relative">
                 <label htmlFor="home-hanzi-search" className="sr-only">Pesquisar Hanzi, pinyin ou significado</label>
                 <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <PinyinToneInput
@@ -537,12 +529,11 @@ export default function HomePage() {
                   data-search-surface="desktop"
                   role="combobox"
                   aria-autocomplete="list"
-                  aria-expanded={isHanziSearchDropdownOpen && (isSearchingHanzi || hasSearchedHanzi || Boolean(hanziSearchError) || hanziSearchResults.length > 0 || hasMoreHanziSearchResults)}
-                  aria-controls={isHanziSearchDropdownOpen && hanziSearchResults.length > 0 ? "home-hanzi-search-results" : undefined}
+                  aria-expanded={hanziSearchResults.length > 0}
+                  aria-controls={hanziSearchResults.length > 0 ? "home-hanzi-search-results" : undefined}
                   aria-activedescendant={selectedSearchResultIndex >= 0 ? `home-hanzi-search-result-${selectedSearchResultIndex}` : undefined}
                   value={hanziSearchQuery}
                   onValueChange={handleHanziSearchChange}
-                  onFocus={() => setIsHanziSearchDropdownOpen(true)}
                   onKeyDown={handleHomeSearchKeyDown}
                   placeholder="Ex.: 水, shuǐ ou água"
                   className={hanziSearchQuery ? "pl-9 pr-10" : "pl-9"}
@@ -559,8 +550,11 @@ export default function HomePage() {
                     <X aria-hidden="true" />
                   </Button>
                 )}
-                {isHanziSearchDropdownOpen && (isSearchingHanzi || hasSearchedHanzi || hanziSearchError || hanziSearchResults.length > 0 || hasMoreHanziSearchResults) && (
-                  <div id="home-hanzi-search-popup" aria-live="polite" className="absolute left-0 right-0 top-full z-20 mt-2 flex max-h-[min(28rem,60vh)] flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-background p-3 shadow-lg">
+              </div>
+              {(isSearchingHanzi || hasSearchedHanzi || hanziSearchError || hanziSearchResults.length > 0 || hasMoreHanziSearchResults) && (
+                <section className="flex flex-col gap-3 border-t border-border pt-4" aria-labelledby="home-search-results-title">
+                  <h4 id="home-search-results-title" className="font-semibold">Resultados da pesquisa</h4>
+                  <div aria-live="polite" className="flex max-h-80 flex-col gap-3 overflow-y-auto">
                 {isSearchingHanzi && (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
                     <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" /> Buscando no catálogo completo...
@@ -575,35 +569,29 @@ export default function HomePage() {
                     id="home-hanzi-search-results"
                     role="listbox"
                     aria-label="Resultados da pesquisa de Hanzi"
-                    className="grid gap-2 pr-1 sm:grid-cols-2"
+                    className="grid grid-cols-2 gap-2 sm:grid-cols-3"
                   >
                     {hanziSearchResults.map((result, index) => {
                       const alreadyAdded = flashcards.some((card) => card.hanzi === result.character)
                       const isSelected = selectedSearchResultIndex === index
                       return (
                         <li key={result.character} role="presentation" className="min-w-0">
-                          <Button
+                          <button
                             id={`home-hanzi-search-result-${index}`}
                             type="button"
                             role="option"
                             aria-selected={isSelected}
-                            tabIndex={-1}
-                            variant={alreadyAdded ? "secondary" : "outline"}
+                            aria-label={alreadyAdded ? `${result.character} já adicionado` : `Adicionar ${result.character}`}
                             disabled={alreadyAdded}
                             onClick={() => handleAddSearchResult(result)}
-                            className={`h-auto w-full justify-between gap-3 p-3 text-left ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
+                            className={`flex min-h-16 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-left text-card-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
                           >
-                            <span className="flex min-w-0 items-center gap-3">
-                              <span lang="zh" className="text-3xl leading-none">{result.character}</span>
-                              <span className="min-w-0">
-                                <span className="block truncate text-sm font-medium">{result.pinyin?.join(", ") || "Pinyin indisponível"}</span>
-                                <span className="block truncate text-xs text-muted-foreground">{result.meanings?.join("; ") || "Significado indisponível"}</span>
-                              </span>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span lang="zh" className="hanzi-display text-2xl leading-none">{result.character}</span>
+                              {result.pinyin?.length > 0 && <span className="truncate text-sm text-muted-foreground">{result.pinyin.join(", ")}</span>}
                             </span>
-                            <span className="flex shrink-0 items-center text-xs">
-                              {alreadyAdded ? "Adicionado" : <><Plus aria-hidden="true" className="mr-1 h-4 w-4" />Adicionar</>}
-                            </span>
-                          </Button>
+                            {alreadyAdded ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Plus aria-hidden="true" className="size-4 shrink-0" />}
+                          </button>
                         </li>
                       )
                     })}
@@ -616,40 +604,28 @@ export default function HomePage() {
                   </Button>
                 )}
                   </div>
-                )}
-              </div>
+                </section>
+              )}
             </section>}
+
+            {addSource === "list" && (
+              <section className="py-5" aria-label="Adicionar hanzis de uma lista">
+                <ListHanziPicker flashcards={flashcards} onAddCards={(cards) => handleAddFromCatalog(cards, true)} />
+              </section>
+            )}
 
             {addSource === "category" && (
               <section className="flex flex-col gap-3 py-5" aria-labelledby="predefined-categories-title">
                 <div>
                   <h4 id="predefined-categories-title" className="font-semibold">Escolha uma categoria</h4>
-                  <p className="mt-1 text-sm text-muted-foreground">Os caracteres já adicionados serão ignorados.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Abra uma categoria para escolher seus hanzis.</p>
                 </div>
-                {customCategories.length > 0 ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {customCategories.map((category) => (
-                      <Button
-                        key={category.id}
-                        type="button"
-                        variant="outline"
-                        className="h-auto justify-between py-3"
-                        onClick={() => handleAddFromCatalog(category.cards)}
-                      >
-                        <span>{category.name}</span>
-                        <span className="text-xs text-muted-foreground">{category.cards.length} hanzis</span>
-                      </Button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-4">
-                    <p className="text-sm text-muted-foreground">Você ainda não criou categorias.</p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setView("catalog")}>
-                      <Library aria-hidden="true" className="mr-2 h-4 w-4" />
-                      Criar categoria
-                    </Button>
-                  </div>
-                )}
+                <CategoryHanziPicker
+                  categories={customCategories}
+                  flashcards={flashcards}
+                  onAddCards={(cards) => handleAddFromCatalog(cards, true)}
+                  onCreateCategory={() => setView("catalog")}
+                />
               </section>
             )}
 

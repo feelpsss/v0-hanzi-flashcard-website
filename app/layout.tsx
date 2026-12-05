@@ -5,7 +5,7 @@ import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
 
 const _geist = Geist({ subsets: ["latin"] })
-const _geistMono = Geist_Mono({ subsets: ["latin"] })
+const _geistMono = Geist_Mono({ subsets: ["latin"], variable: "--loaded-font-mono" })
 
 export const metadata: Metadata = {
   title: "Hanzi Flashcards - Aprenda Caracteres Chineses",
@@ -38,7 +38,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className={`font-sans antialiased`}>
+      <body className={`${_geist.className} ${_geistMono.variable} font-sans antialiased`}>
         {children}
         <Analytics />
       </body>
