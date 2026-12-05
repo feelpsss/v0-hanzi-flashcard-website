@@ -5,6 +5,7 @@ import type { KeyboardEvent } from "react"
 import {
   ArrowLeft,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
   Download,
@@ -325,29 +326,29 @@ export function MobileHomeActions({
                   {searchError && <p className="px-1 py-3 text-sm text-destructive">{searchError}</p>}
                   {hasSearched && searchResults.length === 0 && !searchError && <p className="px-1 py-3 text-sm text-muted-foreground">Nenhum Hanzi encontrado para essa busca.</p>}
                   {searchResults.length > 0 && (
-                    <ul id="mobile-home-hanzi-search-results" role="listbox" aria-label="Resultados da pesquisa de Hanzi" className="flex flex-col gap-2 pb-3">
+                    <ul id="mobile-home-hanzi-search-results" role="listbox" aria-label="Resultados da pesquisa de Hanzi" className="grid grid-cols-2 gap-2 pb-3 sm:grid-cols-3">
                       {searchResults.map((result, index) => {
                         const alreadyAdded = flashcards.some((card) => card.hanzi === result.character)
                         const isSelected = selectedResultIndex === index
                         return (
                           <li key={result.character} role="presentation" className="min-w-0">
-                            <Button
+                            <button
                               id={searchResultId(index)}
                               type="button"
                               role="option"
                               aria-selected={isSelected}
+                              aria-label={alreadyAdded ? `${result.character} já adicionado` : `Adicionar ${result.character}`}
                               tabIndex={-1}
-                              variant={alreadyAdded ? "secondary" : "outline"}
                               disabled={alreadyAdded}
                               onClick={() => onAddSearchResult(result)}
-                              className={`h-auto min-h-16 w-full justify-between gap-3 p-3 text-left ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
+                              className={`flex min-h-16 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-left text-card-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
                             >
-                              <span className="flex min-w-0 items-center gap-3">
-                                <span lang="zh" className="text-3xl leading-none">{result.character}</span>
-                                <span className="min-w-0"><span className="block truncate text-sm font-medium">{result.pinyin?.join(", ") || "Pinyin indisponível"}</span><span className="block truncate text-xs text-muted-foreground">{result.meanings?.join("; ") || "Significado indisponível"}</span></span>
+                              <span className="flex min-w-0 items-center gap-2">
+                                <span lang="zh" className="hanzi-display text-2xl leading-none">{result.character}</span>
+                                {result.pinyin?.length > 0 && <span className="truncate text-sm text-muted-foreground">{result.pinyin.join(", ")}</span>}
                               </span>
-                              <span className="shrink-0 text-xs">{alreadyAdded ? "Adicionado" : <><Plus aria-hidden="true" className="mr-1 inline size-4" />Adicionar</>}</span>
-                            </Button>
+                              {alreadyAdded ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Plus aria-hidden="true" className="size-4 shrink-0" />}
+                            </button>
                           </li>
                         )
                       })}

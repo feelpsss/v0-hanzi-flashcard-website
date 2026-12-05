@@ -6,7 +6,7 @@ import { useState, useEffect, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PinyinToneInput } from "@/components/pinyin-tone-input"
-import { Moon, Sun, BookOpen, Plus, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
+import { Moon, Sun, BookOpen, Plus, Check, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
@@ -558,34 +558,29 @@ export default function HomePage() {
                     id="home-hanzi-search-results"
                     role="listbox"
                     aria-label="Resultados da pesquisa de Hanzi"
-                    className="grid gap-2 pr-1 sm:grid-cols-2"
+                    className="grid grid-cols-2 gap-2 sm:grid-cols-3"
                   >
                     {hanziSearchResults.map((result, index) => {
                       const alreadyAdded = flashcards.some((card) => card.hanzi === result.character)
                       const isSelected = selectedSearchResultIndex === index
                       return (
                         <li key={result.character} role="presentation" className="min-w-0">
-                          <Button
+                          <button
                             id={`home-hanzi-search-result-${index}`}
                             type="button"
                             role="option"
                             aria-selected={isSelected}
-                            variant={alreadyAdded ? "secondary" : "outline"}
+                            aria-label={alreadyAdded ? `${result.character} já adicionado` : `Adicionar ${result.character}`}
                             disabled={alreadyAdded}
                             onClick={() => handleAddSearchResult(result)}
-                            className={`h-auto w-full justify-between gap-3 p-3 text-left ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
+                            className={`flex min-h-16 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-left text-card-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 ${isSelected ? "border-primary bg-primary/10 ring-1 ring-primary/50" : ""}`}
                           >
-                            <span className="flex min-w-0 items-center gap-3">
-                              <span lang="zh" className="text-3xl leading-none">{result.character}</span>
-                              <span className="min-w-0">
-                                <span className="block truncate text-sm font-medium">{result.pinyin?.join(", ") || "Pinyin indisponível"}</span>
-                                <span className="block truncate text-xs text-muted-foreground">{result.meanings?.join("; ") || "Significado indisponível"}</span>
-                              </span>
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span lang="zh" className="hanzi-display text-2xl leading-none">{result.character}</span>
+                              {result.pinyin?.length > 0 && <span className="truncate text-sm text-muted-foreground">{result.pinyin.join(", ")}</span>}
                             </span>
-                            <span className="flex shrink-0 items-center text-xs">
-                              {alreadyAdded ? "Adicionado" : <><Plus aria-hidden="true" className="mr-1 h-4 w-4" />Adicionar</>}
-                            </span>
-                          </Button>
+                            {alreadyAdded ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Plus aria-hidden="true" className="size-4 shrink-0" />}
+                          </button>
                         </li>
                       )
                     })}
