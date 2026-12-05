@@ -12,6 +12,7 @@ import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
 import { MobileHomeActions } from "@/components/mobile-home-actions"
+import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
 
 export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
@@ -624,32 +625,14 @@ export default function HomePage() {
               <section className="flex flex-col gap-3 py-5" aria-labelledby="predefined-categories-title">
                 <div>
                   <h4 id="predefined-categories-title" className="font-semibold">Escolha uma categoria</h4>
-                  <p className="mt-1 text-sm text-muted-foreground">Os caracteres já adicionados serão ignorados.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Abra uma categoria para escolher seus hanzis.</p>
                 </div>
-                {customCategories.length > 0 ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {customCategories.map((category) => (
-                      <Button
-                        key={category.id}
-                        type="button"
-                        variant="outline"
-                        className="h-auto justify-between py-3"
-                        onClick={() => handleAddFromCatalog(category.cards)}
-                      >
-                        <span>{category.name}</span>
-                        <span className="text-xs text-muted-foreground">{category.cards.length} hanzis</span>
-                      </Button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-4">
-                    <p className="text-sm text-muted-foreground">Você ainda não criou categorias.</p>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setView("catalog")}>
-                      <Library aria-hidden="true" className="mr-2 h-4 w-4" />
-                      Criar categoria
-                    </Button>
-                  </div>
-                )}
+                <CategoryHanziPicker
+                  categories={customCategories}
+                  flashcards={flashcards}
+                  onAddCards={(cards) => handleAddFromCatalog(cards, true)}
+                  onCreateCategory={() => setView("catalog")}
+                />
               </section>
             )}
 

@@ -1,0 +1,96 @@
+"use client"
+
+import { useId, useState } from "react"
+import { Check, FolderOpen, Plus } from "lucide-react"
+import { Button } from "@/components/ui/button"
+
+type Category = { id: string; name: string; cards: any[] }
+
+type CategoryHanziPickerProps = {
+  categories: Category[]
+  flashcards: any[]
+  onAddCards: (cards: any[]) => void
+  onCreateCategory: () => void
+}
+
+export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCreateCategory }: CategoryHanziPickerProps) {
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
+  const sectionId = useId()
+  const selectedCategory = categories.find((category) => category.id === selectedCategoryId)
+  const addedHanzis = new Set(flashcards.map((card) => card.hanzi))
+  const availableCards = selectedCategory?.cards.filter((card) => !addedHanzis.has(card.hanzi)) ?? []
+
+  if (categories.length === 0) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-4">
+        <p className="text-sm text-muted-foreground">Você ainda não criou categorias.</p>
+        <Button type="button" variant="outline" size="sm" onClick={onCreateCategory}>
+          <FolderOpen aria-hidden="true" data-icon="inline-start" /> Criar categoria
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-2 sm:grid-cols-2" aria-label="Categorias disponíveis">
+        {categories.map((category) => (
+          <Button
+            key={category.id}
+            type="button"
+            variant={selectedCategoryId === category.id ? "secondary" : "outline"}
+            className="h-auto min-h-14 justify-between gap-3 py-3 text-left"
+            aria-expanded={selectedCategoryId === category.id}
+            aria-controls={selectedCategoryId === category.id ? sectionId : undefined}
+            onClick={() => setSelectedCategoryId((current) => current === category.id ? null : category.id)}
+          >
+            <span className="min-w-0 truncate">{category.name}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{category.cards.length} {category.cards.length === 1 ? "hanzi" : "hanzis"}</span>
+          </Button>
+        ))}
+      </div>
+
+      {selectedCategory && (
+        <section id={sectionId} aria-label={`Hanzis da categoria ${selectedCategory.name}`} className="flex flex-col gap-3 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h4 className="break-words font-semibold">Hanzis de {selectedCategory.name}</h4>
+              <p className="text-sm text-muted-foreground">Selecione os hanzis que deseja estudar.</p>
+            </div>
+            {selectedCategory.cards.length > 0 && (
+              <Button type="button" variant="outline" size="sm" disabled={availableCards.length === 0} onClick={() => onAddCards(availableCards)}>
+                <Plus aria-hidden="true" data-icon="inline-start" /> Adicionar todos
+              </Button>
+            )}
+          </div>
+          {selectedCategory.cards.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Esta categoria ainda não tem hanzis.</p>
+          ) : (
+            <ul className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" aria-label={`Hanzis de ${selectedCategory.name}`}>
+              {selectedCategory.cards.map((card, index) => {
+                const alreadyAdded = addedHanzis.has(card.hanzi)
+                return (
+                  <li key={`${card.hanzi}-${index}`} className="min-w-0">
+                    <button
+                      type="button"
+                      disabled={alreadyAdded}
+                      onClick={() => onAddCards([card])}
+                      aria-label={alreadyAdded ? `${card.hanzi} já adicionado` : `Adicionar ${card.hanzi}`}
+                      className="flex min-h-16 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-left text-card-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60"
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span lang="zh" className="hanzi-display text-2xl leading-none">{card.hanzi}</span>
+                        {card.pinyin && <span className="truncate text-sm text-muted-foreground">{card.pinyin}</span>}
+                      </span>
+                      {alreadyAdded ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Plus aria-hidden="true" className="size-4 shrink-0" />}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}

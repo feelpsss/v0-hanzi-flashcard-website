@@ -28,6 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
+import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
 
 type Category = { id: string; name: string; cards: any[] }
 type Screen = "choices" | "journey" | null
@@ -357,22 +358,12 @@ export function MobileHomeActions({
               </>
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto">
-                {customCategories.length > 0 ? (
-                  <div className="flex flex-col gap-2">
-                    {customCategories.map((category) => (
-                      <Button key={category.id} type="button" variant="outline" className="h-auto min-h-14 justify-between gap-3 py-3 text-left" onClick={() => onAddCategory(category.cards)}>
-                        <span className="min-w-0 truncate">{category.name}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground">{category.cards.length} {category.cards.length === 1 ? "hanzi" : "hanzis"}</span>
-                      </Button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="flex min-h-52 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border p-6 text-center">
-                    <FolderOpen aria-hidden="true" className="size-8 text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">Você ainda não criou categorias.</p>
-                    <Button type="button" variant="outline" onClick={() => { closeScreen(); onOpenCatalog() }}><Library aria-hidden="true" data-icon="inline-start" />Criar categoria</Button>
-                  </div>
-                )}
+                <CategoryHanziPicker
+                  categories={customCategories}
+                  flashcards={flashcards}
+                  onAddCards={onAddCategory}
+                  onCreateCategory={() => { closeScreen(); onOpenCatalog() }}
+                />
               </div>
             )}
           </div>
