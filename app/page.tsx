@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import { Moon, Sun, BookOpen, Plus, Check, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
+import type { Flashcard, FlashcardCategory, StudyResults } from "@/lib/flashcard"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
@@ -18,7 +19,7 @@ export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
   const [studyMode, setStudyMode] = useState<"reading" | "writing" | null>(null)
   const [view, setView] = useState<"home" | "study" | "results" | "catalog">("home")
-  const [flashcards, setFlashcards] = useState<any[]>([])
+  const [flashcards, setFlashcards] = useState<Flashcard[]>([])
   const [hanziSearchQuery, setHanziSearchQuery] = useState("")
   const [hanziSearchResults, setHanziSearchResults] = useState<HanziCharacterSearchResult[]>([])
   const [selectedSearchResultIndex, setSelectedSearchResultIndex] = useState(-1)
@@ -30,16 +31,19 @@ export default function HomePage() {
   const homeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
-  const [customCategories, setCustomCategories] = useState<{ id: string; name: string; cards: any[] }[]>([])
+  const [customCategories, setCustomCategories] = useState<FlashcardCategory[]>([])
   const [isCreatingFlashcardCategory, setIsCreatingFlashcardCategory] = useState(false)
   const [flashcardCategoryName, setFlashcardCategoryName] = useState("")
   const [studyingErrors, setStudyingErrors] = useState(false)
-  const [studyResults, setStudyResults] = useState<any>(null)
+  const [studyResults, setStudyResults] = useState<StudyResults | null>(null)
   const [showImportModal, setShowImportModal] = useState(false)
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null)
   const [showClearAllModal, setShowClearAllModal] = useState(false)
 
   useEffect(() => {
+    let active = true
+    Promise.resolve().then(() => {
+    if (!active) return
     const savedDarkMode = localStorage.getItem("darkMode") === "true"
     setDarkMode(savedDarkMode)
     const savedStudyMode = localStorage.getItem("studyMode")
@@ -68,6 +72,8 @@ export default function HomePage() {
         setCustomCategories([])
       }
     }
+    })
+    return () => { active = false }
   }, [])
 
   useEffect(() => () => {
@@ -91,12 +97,12 @@ export default function HomePage() {
     }
   }
 
-  const handleSaveFlashcards = (cards: any[]) => {
+  const handleSaveFlashcards = (cards: Flashcard[]) => {
     setFlashcards(cards)
     localStorage.setItem("hanziFlashcards", JSON.stringify(cards))
   }
 
-  const handleStudyComplete = (results: any) => {
+  const handleStudyComplete = (results: StudyResults) => {
     setStudyResults(results)
     setView("results")
   }
@@ -175,7 +181,7 @@ export default function HomePage() {
           setStudyMode(data.studyMode)
           localStorage.setItem("studyMode", data.studyMode)
         }
-      } catch (error) {
+      } catch {
         alert("Erro ao importar arquivo")
       }
     }
@@ -214,7 +220,7 @@ export default function HomePage() {
     setShowClearAllModal(false)
   }
 
-  const handleAddFromCatalog = (hanzis: any[], keepJourneyOpen = false) => {
+  const handleAddFromCatalog = (hanzis: Flashcard[], keepJourneyOpen = false) => {
     const existingHanzis = new Set(flashcards.map((card) => card.hanzi))
     const uniqueNewCards = hanzis.filter((card) => !existingHanzis.has(card.hanzi))
 
@@ -383,7 +389,7 @@ export default function HomePage() {
   }
 
   if (view === "study" && studyMode !== null) {
-    const cardsToStudy = studyingErrors && studyResults?.incorrect?.length > 0 ? studyResults.incorrect : sessionFlashcards
+    const cardsToStudy = studyingErrors && studyResults && studyResults.incorrect.length > 0 ? studyResults.incorrect : sessionFlashcards
 
     return (
         <StudyMode
@@ -399,7 +405,7 @@ export default function HomePage() {
     )
   }
 
-  if (view === "results") {
+  if (view === "results" && studyResults) {
     return (
       <ResultsScreen
         results={studyResults}

@@ -31,13 +31,13 @@ import {
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
 
-type Category = { id: string; name: string; cards: any[] }
+import type { Flashcard, FlashcardCategory } from "@/lib/flashcard"
 type Screen = "choices" | "journey" | null
 type JourneySource = "library" | "categories"
 
 type MobileHomeActionsProps = {
-  flashcards: any[]
-  customCategories: Category[]
+  flashcards: Flashcard[]
+  customCategories: FlashcardCategory[]
   studyMode: "reading" | "writing" | null
   searchQuery: string
   searchResults: HanziCharacterSearchResult[]
@@ -51,7 +51,7 @@ type MobileHomeActionsProps = {
   onStudyModeChange: (mode: "reading" | "writing") => void
   onStudy: () => void
   onOpenCatalog: () => void
-  onAddCategory: (cards: any[]) => void
+  onAddCategory: (cards: Flashcard[]) => void
   onDeleteCard: (index: number) => void
   onExport: () => void
   onImport: () => void
@@ -111,7 +111,7 @@ export function MobileHomeActions({
   useEffect(() => {
     if (screen !== "journey" || journeySource !== "library" || selectedResultIndex < 0) return
     document.getElementById(searchResultId(selectedResultIndex))?.scrollIntoView({ block: "nearest" })
-  }, [screen, selectedResultIndex])
+  }, [screen, journeySource, selectedResultIndex])
 
   const openJourney = (source: JourneySource) => {
     setJourneySource(source)

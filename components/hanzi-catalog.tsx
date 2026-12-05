@@ -18,12 +18,13 @@ import { HANZI_CATALOG_REFERENCES } from "@/lib/hanzi-data"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
+import type { Flashcard, FlashcardCategory } from "@/lib/flashcard"
 
 interface HanziCatalogProps {
-  flashcards?: any[]
-  onAddCards: (cards: any[]) => void
+  flashcards?: Flashcard[]
+  onAddCards: (cards: Flashcard[]) => void
   onClose: () => void
-  existingFlashcards: any[]
+  existingFlashcards: Flashcard[]
   onRemoveCard?: (hanzi: string) => void
   onRemoveFlashcard?: (hanzi: string) => void
 }
@@ -34,11 +35,10 @@ export function HanziCatalog({
   onClose,
   existingFlashcards,
   onRemoveCard,
-  onRemoveFlashcard,
 }: HanziCatalogProps) {
-  const [selectedCards, setSelectedCards] = useState<any[]>([])
-  const [shiftSelectedCards, setShiftSelectedCards] = useState<any[]>([])
-  const [hanziCatalog, setHanziCatalog] = useState<Record<string, any[]>>({})
+  const [selectedCards, setSelectedCards] = useState<Flashcard[]>([])
+  const [shiftSelectedCards, setShiftSelectedCards] = useState<Flashcard[]>([])
+  const [hanziCatalog, setHanziCatalog] = useState<Record<string, Flashcard[]>>({})
   const [searchTerm, setSearchTerm] = useState("")
   const [activeTab, setActiveTab] = useState("all")
   const [primaryView, setPrimaryView] = useState<"library" | "categories">("library")
@@ -47,7 +47,7 @@ export function HanziCatalog({
   const [isFiltersOpen, setIsFiltersOpen] = useState(false)
 
   const [customCategories, setCustomCategories] = useState<
-    { id: string; name: string; cards: any[] }[]
+    FlashcardCategory[]
   >([])
   const [showCategoryModal, setShowCategoryModal] = useState(false)
   const [newCategoryName, setNewCategoryName] = useState("")
@@ -62,7 +62,7 @@ export function HanziCatalog({
   const broadSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const broadSearchControllerRef = useRef<AbortController | null>(null)
   const broadSearchRequestRef = useRef(0)
-  const [selectedBroadHanzi, setSelectedBroadHanzi] = useState<any>(null)
+  const [selectedBroadHanzi, setSelectedBroadHanzi] = useState<HanziCharacterSearchResult | null>(null)
   const [customCategorySearchResults, setCustomCategorySearchResults] = useState<Record<string, HanziCharacterSearchResult[]>>({})
   const [customCategorySearchLoading, setCustomCategorySearchLoading] = useState<Record<string, boolean>>({})
   const [customCategorySearchError, setCustomCategorySearchError] = useState<Record<string, boolean>>({})
@@ -106,7 +106,7 @@ export function HanziCatalog({
         )
         setHanziCatalog(catalog)
 
-        let savedCategories: { id: string; name: string; cards: any[] }[] = []
+        let savedCategories: FlashcardCategory[] = []
         const saved = localStorage.getItem("customHanziCategories")
         if (saved) {
           try {
@@ -117,13 +117,13 @@ export function HanziCatalog({
           }
         }
 
-        const knownCards = new Map<string, any>()
-        Object.values(catalog).flat().forEach((card: any) => {
+        const knownCards = new Map<string, Flashcard>()
+        Object.values(catalog).flat().forEach((card: Flashcard) => {
           if (!knownCards.has(card.hanzi)) knownCards.set(card.hanzi, card)
         })
         savedCategories = savedCategories.map((category) => {
-          const normalizedCards = new Map<string, any>()
-          category.cards.forEach((card: any) => {
+          const normalizedCards = new Map<string, Flashcard>()
+          category.cards.forEach((card: Flashcard) => {
             if (typeof card?.hanzi !== "string") return
             card.hanzi.split("").filter((character: string) => /\p{Script=Han}/u.test(character)).forEach((character: string) => {
               if (!normalizedCards.has(character)) {
@@ -188,7 +188,7 @@ export function HanziCatalog({
     customSearchControllersRef.current.forEach((controller) => controller.abort())
   }, [])
 
-  const runBroadSearch = async (query: string, offset = 0, append = false) => {
+  async function runBroadSearch(query: string, offset = 0, append = false) {
     const requestId = ++broadSearchRequestRef.current
     broadSearchControllerRef.current?.abort()
     const controller = new AbortController()
@@ -359,7 +359,7 @@ export function HanziCatalog({
     }
   }
 
-  const handleCardDragStart = (event: DragEvent<HTMLElement>, card: any) => {
+  const handleCardDragStart = (event: DragEvent<HTMLElement>, card: Flashcard | HanziCharacterSearchResult) => {
     const draggedCard = "character" in card
       ? { hanzi: card.character, pinyin: card.pinyin?.join(", ") ?? "", meaning: card.meanings?.join("; ") ?? "" }
       : { hanzi: card.hanzi, pinyin: card.pinyin ?? "", meaning: card.meaning ?? "" }
@@ -379,7 +379,7 @@ export function HanziCatalog({
     event.preventDefault()
     setDragOverCategoryId(null)
     try {
-      const payload = JSON.parse(event.dataTransfer.getData("text/plain")) as any
+      const payload = JSON.parse(event.dataTransfer.getData("text/plain")) as Flashcard | Flashcard[]
       const droppedCards = Array.isArray(payload) ? payload : [payload]
       const validCards = droppedCards
         .filter((card) => typeof card.hanzi === "string" && card.hanzi)
@@ -398,7 +398,7 @@ export function HanziCatalog({
     event.preventDefault()
     setDragOverCart(false)
     try {
-      const payload = JSON.parse(event.dataTransfer.getData("text/plain")) as any
+      const payload = JSON.parse(event.dataTransfer.getData("text/plain")) as Flashcard | Flashcard[]
       const droppedCards = Array.isArray(payload) ? payload : [payload]
       addAllCards(droppedCards.filter((card) => typeof card.hanzi === "string" && card.hanzi))
     } catch {
@@ -406,7 +406,7 @@ export function HanziCatalog({
     }
   }
 
-  const persistCustomCategories = (categories: { id: string; name: string; cards: any[] }[]) => {
+  const persistCustomCategories = (categories: FlashcardCategory[]) => {
     setCustomCategories(categories)
     localStorage.setItem("customHanziCategories", JSON.stringify(categories))
   }
@@ -430,7 +430,7 @@ export function HanziCatalog({
     setActiveTab(`custom-${newCategory.id}`)
   }
 
-  const addCardsToCustomCategory = (categoryId: string, cards: any[]) => {
+  const addCardsToCustomCategory = (categoryId: string, cards: Flashcard[]) => {
     const updatedCategories = customCategories.map((category) => {
       if (category.id !== categoryId) return category
       const cardMap = new Map(category.cards.map((card) => [card.hanzi, card]))
@@ -442,7 +442,7 @@ export function HanziCatalog({
     persistCustomCategories(updatedCategories)
   }
 
-  const addCardToCustomCategory = (categoryId: string, card: any) => {
+  const addCardToCustomCategory = (categoryId: string, card: Flashcard) => {
     addCardsToCustomCategory(categoryId, [card])
   }
 
@@ -461,7 +461,7 @@ export function HanziCatalog({
     return cardsToCheck.some((card) => card.hanzi === hanzi)
   }
 
-  const addCardToFlashcards = (card: any) => {
+  const addCardToFlashcards = (card: Flashcard) => {
     if (isAlreadyAdded(card.hanzi)) return
     setSelectedCards((current) => current.some((item) => item.hanzi === card.hanzi) ? current : [...current, card])
     toast.success(`${card.hanzi} adicionado`, { description: "Hanzi adicionado à sua seleção." })
@@ -471,7 +471,7 @@ export function HanziCatalog({
     setSelectedCards((current) => current.filter((card) => card.hanzi !== hanzi))
   }
 
-  const toggleCardSelection = (card: any) => {
+  const toggleCardSelection = (card: Flashcard) => {
     if (isAlreadyAdded(card.hanzi)) return
     setShiftSelectedCards((current) => current.some((item) => item.hanzi === card.hanzi)
       ? current.filter((item) => item.hanzi !== card.hanzi)
@@ -484,7 +484,7 @@ export function HanziCatalog({
     setShiftSelectedCards([])
   }
 
-  const openCatalogCardDetails = (card: any) => {
+  const openCatalogCardDetails = (card: Flashcard) => {
     setSelectedBroadHanzi({
       character: card.hanzi,
       unicode: `U+${card.hanzi.codePointAt(0)?.toString(16).toUpperCase()}`,
@@ -493,7 +493,7 @@ export function HanziCatalog({
     })
   }
 
-  const addAllCards = (categoryCards: any[]) => {
+  const addAllCards = (categoryCards: Flashcard[]) => {
     setSelectedCards((current) => {
       const inCart = new Set(current.map((card) => card.hanzi))
       const newCards = categoryCards.filter((card) => !inCart.has(card.hanzi) && !isAlreadyAdded(card.hanzi))
@@ -535,7 +535,7 @@ export function HanziCatalog({
 
   const selectedHanziCards = useMemo(() => {
     const filters = selectedCategoryFilters.length > 0 ? selectedCategoryFilters : selectedHSKs
-    const uniqueCards = new Map<string, any>()
+    const uniqueCards = new Map<string, Flashcard>()
     filters.forEach((filter) => {
       ;(hanziCatalog[filter as keyof typeof hanziCatalog] ?? []).forEach((card) => {
         if (!uniqueCards.has(card.hanzi)) uniqueCards.set(card.hanzi, card)
@@ -550,7 +550,7 @@ export function HanziCatalog({
     return cards.filter((card) => allowedHanzi.has(card.hanzi))
   }, [hanziCatalog, selectedHSKs, selectedCategoryFilters])
 
-  const filterCards = (cards: any[]) => {
+  const filterCards = (cards: Flashcard[]) => {
     if (!searchTerm) return cards
     return cards.filter(
       (card) =>
@@ -560,7 +560,7 @@ export function HanziCatalog({
     )
   }
 
-  const renderCardGrid = (cards: any[]) => (
+  const renderCardGrid = (cards: Flashcard[]) => (
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
       {filterCards(cards).map((card) => {
         const alreadyAdded = isAlreadyAdded(card.hanzi)

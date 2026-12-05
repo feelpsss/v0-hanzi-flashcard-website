@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import { ArrowLeft, Plus, Trash2, RotateCw } from "lucide-react"
+import type { Flashcard } from "@/lib/flashcard"
 
 interface FlashcardCreatorProps {
-  flashcards: any[]
-  onSave: (cards: any[]) => void
+  flashcards: Flashcard[]
+  onSave: (cards: Flashcard[]) => void
   onBack: () => void
   darkMode: boolean
   onClearAll: () => void

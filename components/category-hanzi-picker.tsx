@@ -4,12 +4,12 @@ import { useId, useState } from "react"
 import { Check, FolderOpen, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
-type Category = { id: string; name: string; cards: any[] }
+import type { Flashcard, FlashcardCategory } from "@/lib/flashcard"
 
 type CategoryHanziPickerProps = {
-  categories: Category[]
-  flashcards: any[]
-  onAddCards: (cards: any[]) => void
+  categories: FlashcardCategory[]
+  flashcards: Flashcard[]
+  onAddCards: (cards: Flashcard[]) => void
   onCreateCategory: () => void
 }
 

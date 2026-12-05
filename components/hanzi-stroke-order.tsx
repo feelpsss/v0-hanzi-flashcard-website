@@ -27,7 +27,8 @@ export function HanziStrokeOrder({ character }: HanziStrokeOrderProps) {
   const writerRef = useRef<HanziWriterType | null>(null)
   const characterDataReadyRef = useRef(false)
   const animationFrameRef = useRef<number | null>(null)
-  const [status, setStatus] = useState<LoadStatus>("loading")
+  const [loadState, setLoadState] = useState<{ character: string; status: LoadStatus }>({ character, status: "loading" })
+  const status = loadState.character === character ? loadState.status : "loading"
 
   useEffect(() => {
     if (!isSingleHanCharacter(character)) return
@@ -36,7 +37,6 @@ export function HanziStrokeOrder({ character }: HanziStrokeOrderProps) {
     let resizeObserver: ResizeObserver | undefined
     const target = targetRef.current
     characterDataReadyRef.current = false
-    setStatus("loading")
 
     const initialize = async () => {
       if (!target) return
@@ -55,7 +55,7 @@ export function HanziStrokeOrder({ character }: HanziStrokeOrderProps) {
         onLoadCharDataSuccess: () => {
           if (!active) return
           characterDataReadyRef.current = true
-          setStatus("ready")
+          setLoadState({ character, status: "ready" })
           animationFrameRef.current = requestAnimationFrame(() => {
             animationFrameRef.current = null
             if (active && characterDataReadyRef.current && writerRef.current === writer) {
@@ -66,7 +66,7 @@ export function HanziStrokeOrder({ character }: HanziStrokeOrderProps) {
         onLoadCharDataError: () => {
           if (!active) return
           characterDataReadyRef.current = false
-          setStatus("unavailable")
+          setLoadState({ character, status: "unavailable" })
         },
       })
       writerRef.current = writer
@@ -82,7 +82,7 @@ export function HanziStrokeOrder({ character }: HanziStrokeOrderProps) {
     void initialize().catch(() => {
       if (!active) return
       characterDataReadyRef.current = false
-      setStatus("unavailable")
+      setLoadState({ character, status: "unavailable" })
     })
 
     return () => {
