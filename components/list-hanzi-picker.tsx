@@ -13,6 +13,8 @@ type CharacterEntry = { character: string; pinyin: string[]; meanings: string[] 
 type ListHanziPickerProps = {
   flashcards: Flashcard[]
   onAddCards: (cards: Flashcard[]) => void
+  initialText?: string
+  fromFile?: boolean
 }
 
 async function fetchCharacters([, characters]: [string, string]): Promise<CharacterEntry[]> {
@@ -26,8 +28,8 @@ async function fetchCharacters([, characters]: [string, string]): Promise<Charac
   return data.characters
 }
 
-export function ListHanziPicker({ flashcards, onAddCards }: ListHanziPickerProps) {
-  const [text, setText] = useState("")
+export function ListHanziPicker({ flashcards, onAddCards, initialText = "", fromFile = false }: ListHanziPickerProps) {
+  const [text, setText] = useState(initialText)
   const inputId = useId()
   const characters = Array.from(new Set(Array.from(text).filter((character) => /\p{Script=Han}/u.test(character))))
   const tooManyCharacters = characters.length > 5000
@@ -48,9 +50,9 @@ export function ListHanziPicker({ flashcards, onAddCards }: ListHanziPickerProps
   return (
     <div className="flex flex-col gap-4">
       <Field>
-        <FieldLabel htmlFor={inputId}>Cole sua lista de hanzis</FieldLabel>
+        <FieldLabel htmlFor={inputId}>{fromFile ? "Revise os hanzis encontrados" : "Cole sua lista de hanzis"}</FieldLabel>
         <Textarea id={inputId} value={text} onChange={(event) => setText(event.target.value)} placeholder={"Ex.: 喜欢、学习\n水 人 大"} rows={4} maxLength={30000} aria-describedby={`${inputId}-description`} />
-        <FieldDescription id={`${inputId}-description`}>Palavras são separadas em hanzis individuais. Espaços, pontuação e caracteres repetidos são ignorados.</FieldDescription>
+        <FieldDescription id={`${inputId}-description`}>{fromFile ? "Corrija ou remova caracteres reconhecidos antes de adicioná-los." : "Palavras são separadas em hanzis individuais. Espaços, pontuação e caracteres repetidos são ignorados."}</FieldDescription>
       </Field>
       <div aria-live="polite" className="flex flex-col gap-3">
         {text && characters.length === 0 && <p className="text-sm text-muted-foreground">Nenhum hanzi encontrado no texto.</p>}

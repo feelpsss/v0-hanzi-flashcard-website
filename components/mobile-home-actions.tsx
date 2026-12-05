@@ -32,10 +32,11 @@ import {
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
 import { ListHanziPicker } from "@/components/list-hanzi-picker"
+import { FileHanziPicker } from "@/components/file-hanzi-picker"
 
 import type { Flashcard, FlashcardCategory } from "@/lib/flashcard"
 type Screen = "choices" | "journey" | null
-type JourneySource = "library" | "categories" | "list"
+type JourneySource = "library" | "categories" | "list" | "file"
 
 type MobileHomeActionsProps = {
   flashcards: Flashcard[]
@@ -230,21 +231,13 @@ export function MobileHomeActions({
         <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl p-5 sm:p-6">
           <DialogHeader className="pr-7 text-left">
             <DialogTitle>Adicionar flashcards</DialogTitle>
-            <DialogDescription>Escolha de onde deseja adicionar caracteres.</DialogDescription>
+            <DialogDescription>Selecione a fonte dos flashcards.</DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-3">
-            <Button type="button" variant="outline" className="h-auto justify-start gap-3 py-4 text-left" onClick={() => openJourney("library")}>
-              <Search aria-hidden="true" className="size-5 shrink-0" />
-              <span><span className="block font-medium">Da biblioteca</span><span className="block text-xs font-normal text-muted-foreground">Pesquise por caractere, pinyin ou significado</span></span>
-            </Button>
-            <Button type="button" variant="outline" className="h-auto justify-start gap-3 py-4 text-left" onClick={() => openJourney("categories")}>
-              <FolderOpen aria-hidden="true" className="size-5 shrink-0" />
-              <span><span className="block font-medium">De uma categoria</span><span className="block text-xs font-normal text-muted-foreground">Adicione um conjunto já criado</span></span>
-            </Button>
-            <Button type="button" variant="outline" className="h-auto justify-start gap-3 py-4 text-left" onClick={() => openJourney("list")}>
-              <List aria-hidden="true" className="size-5 shrink-0" />
-              <span><span className="block font-medium">De uma lista</span><span className="block text-xs font-normal text-muted-foreground">Cole hanzis ou palavras para estudar</span></span>
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => openJourney("library")}><Search aria-hidden="true" data-icon="inline-start" />Da biblioteca</Button>
+            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => openJourney("categories")}><FolderOpen aria-hidden="true" data-icon="inline-start" />De uma categoria</Button>
+            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => openJourney("list")}><List aria-hidden="true" data-icon="inline-start" />De uma lista</Button>
+            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => openJourney("file")}><Upload aria-hidden="true" data-icon="inline-start" />De um arquivo</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -268,7 +261,7 @@ export function MobileHomeActions({
                 <DialogDescription className="mt-1">Pesquise e revise seus hanzis sem sair desta jornada.</DialogDescription>
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-3 rounded-lg border border-border bg-muted p-1" role="tablist" aria-label="Origem dos hanzis">
+            <div className="mt-3 grid grid-cols-4 rounded-lg border border-border bg-muted p-1" role="tablist" aria-label="Origem dos hanzis">
               <button
                 id="journey-library-tab"
                 type="button"
@@ -296,10 +289,19 @@ export function MobileHomeActions({
                 onClick={() => setJourneySource("list")}
                 className={`min-h-10 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${journeySource === "list" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               >Lista</button>
+              <button
+                id="journey-file-tab"
+                type="button"
+                role="tab"
+                aria-selected={journeySource === "file"}
+                aria-controls="journey-source-panel"
+                onClick={() => setJourneySource("file")}
+                className={`min-h-10 rounded-md px-1 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${journeySource === "file" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              >Arquivo</button>
             </div>
           </DialogHeader>
 
-          <div id="journey-source-panel" role="tabpanel" aria-labelledby={journeySource === "library" ? "journey-library-tab" : journeySource === "categories" ? "journey-categories-tab" : "journey-list-tab"} className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
+          <div id="journey-source-panel" role="tabpanel" aria-labelledby={journeySource === "library" ? "journey-library-tab" : journeySource === "categories" ? "journey-categories-tab" : journeySource === "file" ? "journey-file-tab" : "journey-list-tab"} className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
             {journeySource === "library" ? (
               <>
                 <div className="relative shrink-0">
@@ -375,6 +377,10 @@ export function MobileHomeActions({
             ) : journeySource === "list" ? (
               <div className="min-h-0 flex-1 overflow-y-auto">
                 <ListHanziPicker flashcards={flashcards} onAddCards={onAddCategory} />
+              </div>
+            ) : journeySource === "file" ? (
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                <FileHanziPicker flashcards={flashcards} onAddCards={onAddCategory} />
               </div>
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto">

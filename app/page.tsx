@@ -15,6 +15,7 @@ import { HanziCatalog } from "@/components/hanzi-catalog"
 import { MobileHomeActions } from "@/components/mobile-home-actions"
 import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
 import { ListHanziPicker } from "@/components/list-hanzi-picker"
+import { FileHanziPicker } from "@/components/file-hanzi-picker"
 
 export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
@@ -28,7 +29,7 @@ export default function HomePage() {
   const [hasSearchedHanzi, setHasSearchedHanzi] = useState(false)
   const [hanziSearchError, setHanziSearchError] = useState("")
   const [hasMoreHanziSearchResults, setHasMoreHanziSearchResults] = useState(false)
-  const [addSource, setAddSource] = useState<"library" | "category" | "list" | null>(null)
+  const [addSource, setAddSource] = useState<"library" | "category" | "list" | "file" | null>(null)
   const homeSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const homeSearchControllerRef = useRef<AbortController | null>(null)
   const homeSearchRequestRef = useRef(0)
@@ -498,20 +499,13 @@ export default function HomePage() {
               <h3 className="text-xl font-semibold">Adicionar flashcards</h3>
             </div>
 
-            <section className="flex flex-col gap-4 py-5" aria-label="Origem dos hanzis">
-              <div className="grid gap-3 sm:grid-cols-2" role="group" aria-label="Origem dos hanzis">
-                <Button type="button" variant={addSource === "library" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("library")}>
-                  <Search aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
-                  <span><span className="block">Da biblioteca</span><span className="block text-xs font-normal opacity-80">Pesquise caractere, pinyin ou significado</span></span>
-                </Button>
-                <Button type="button" variant={addSource === "category" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("category")}>
-                  <FolderOpen aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
-                  <span><span className="block">De uma categoria</span><span className="block text-xs font-normal opacity-80">Adicione um conjunto de hanzis de uma vez</span></span>
-                </Button>
-                <Button type="button" variant={addSource === "list" ? "default" : "outline"} className="h-auto justify-start py-3 text-left" onClick={() => setAddSource("list")}>
-                  <FileText aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" />
-                  <span><span className="block">De uma lista</span><span className="block text-xs font-normal opacity-80">Cole hanzis ou palavras para estudar</span></span>
-                </Button>
+            <section className="flex flex-col gap-3 py-5" aria-labelledby="source-title">
+              <h4 id="source-title" className="text-sm font-medium text-muted-foreground">Selecione a fonte dos flashcards</h4>
+              <div className="flex flex-wrap gap-2" role="group" aria-labelledby="source-title">
+                <Button type="button" size="sm" variant={addSource === "library" ? "default" : "outline"} aria-pressed={addSource === "library"} className="rounded-full" onClick={() => setAddSource("library")}><Search aria-hidden="true" data-icon="inline-start" />Da biblioteca</Button>
+                <Button type="button" size="sm" variant={addSource === "category" ? "default" : "outline"} aria-pressed={addSource === "category"} className="rounded-full" onClick={() => setAddSource("category")}><FolderOpen aria-hidden="true" data-icon="inline-start" />De uma categoria</Button>
+                <Button type="button" size="sm" variant={addSource === "list" ? "default" : "outline"} aria-pressed={addSource === "list"} className="rounded-full" onClick={() => setAddSource("list")}><FileText aria-hidden="true" data-icon="inline-start" />De uma lista</Button>
+                <Button type="button" size="sm" variant={addSource === "file" ? "default" : "outline"} aria-pressed={addSource === "file"} className="rounded-full" onClick={() => setAddSource("file")}><Upload aria-hidden="true" data-icon="inline-start" />De um arquivo</Button>
               </div>
             </section>
 
@@ -611,6 +605,12 @@ export default function HomePage() {
             {addSource === "list" && (
               <section className="py-5" aria-label="Adicionar hanzis de uma lista">
                 <ListHanziPicker flashcards={flashcards} onAddCards={(cards) => handleAddFromCatalog(cards, true)} />
+              </section>
+            )}
+
+            {addSource === "file" && (
+              <section className="py-5" aria-label="Adicionar hanzis de um arquivo">
+                <FileHanziPicker flashcards={flashcards} onAddCards={(cards) => handleAddFromCatalog(cards, true)} />
               </section>
             )}
 
