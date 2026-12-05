@@ -771,7 +771,7 @@ export function HanziCatalog({
             onDragEnd={handleCardDragEnd}
             className={cn(
               "flex h-44 flex-col rounded-lg border-2 bg-card p-3 transition-shadow",
-              alreadyAdded ? "border-green-500/60" : "border-border",
+              "border-border",
               !alreadyAdded && !inCart && !isShiftSelected && "hover:border-primary/50 hover:shadow-lg",
               inCart && "border-primary ring-1 ring-primary/30",
               isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30",
