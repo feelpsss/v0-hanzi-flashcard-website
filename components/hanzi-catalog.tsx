@@ -891,8 +891,8 @@ export function HanziCatalog({
         </div>
       </header>
 
-      <main className="container mx-auto px-4 py-6 pb-28 lg:pb-6">
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
+      <main className="container mx-auto px-4 pt-8 pb-28 md:pt-12 lg:pb-12">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] xl:gap-8">
           <section className="min-w-0">
             <div className="mb-4 grid grid-cols-2 rounded-lg border border-border bg-muted p-1 md:mb-5 md:flex md:w-fit md:gap-2 md:border-0 md:bg-transparent md:p-0" role="group" aria-label="Seções da biblioteca">
               <Button
