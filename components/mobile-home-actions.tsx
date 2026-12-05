@@ -102,8 +102,6 @@ export function MobileHomeActions({ flashcards, customCategories, studyMode, sea
     <>
       <section className="mx-auto flex w-full max-w-xl flex-col gap-4 pb-6 md:hidden" aria-label="Ações principais">
         <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <Button type="button" variant="ghost" className="h-14 w-full justify-start gap-3 rounded-none px-4 text-left text-base" onClick={openJourney}><Plus aria-hidden="true" className="size-5 text-primary" />Adicionar flashcards</Button>
-          <div className="mx-4 border-t border-border" />
           <Button type="button" variant="ghost" className="h-14 w-full justify-start gap-3 rounded-none px-4 text-left text-base" onClick={onOpenCatalog}><Library aria-hidden="true" className="size-5 text-primary" />Acessar biblioteca</Button>
         </div>
         <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4" aria-labelledby="mobile-collection-title">
@@ -125,8 +123,16 @@ export function MobileHomeActions({ flashcards, customCategories, studyMode, sea
       </section>
       <footer className="sticky bottom-0 z-40 -mx-4 mt-auto border-t border-border bg-background/95 px-4 pt-3 backdrop-blur md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
-          <div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Modo de estudo</p><div className="inline-flex rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo"><button type="button" onClick={() => onStudyModeChange("reading")} aria-pressed={studyMode === "reading"} className={`rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>Leitura</button><button type="button" onClick={() => onStudyModeChange("writing")} aria-pressed={studyMode === "writing"} className={`rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>Escrita</button></div></div>
-          <Button type="button" className="h-11 w-full" disabled={flashcards.length === 0 || studyMode === null} onClick={onStudy}><BookOpen aria-hidden="true" data-icon="inline-start" />Estudar <span className="text-xs opacity-80">{flashcards.length}</span></Button>
+          {flashcards.length === 0 ? (
+            <Button type="button" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar flashcards</Button>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Modo de estudo</p><div className="inline-flex rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo"><button type="button" onClick={() => onStudyModeChange("reading")} aria-pressed={studyMode === "reading"} className={`rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>Leitura</button><button type="button" onClick={() => onStudyModeChange("writing")} aria-pressed={studyMode === "writing"} className={`rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>Escrita</button></div></div>
+              {studyMode === null && <p className="text-sm text-muted-foreground">Escolha um modo de estudo para começar.</p>}
+              <Button type="button" variant="outline" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar mais flashcards</Button>
+              <Button type="button" className="h-11 w-full" disabled={studyMode === null} onClick={onStudy}><BookOpen aria-hidden="true" data-icon="inline-start" />Estudar <span className="text-xs opacity-80">{flashcards.length}</span></Button>
+            </>
+          )}
         </div>
       </footer>
 
