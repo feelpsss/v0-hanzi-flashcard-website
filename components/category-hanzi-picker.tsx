@@ -1,8 +1,10 @@
 "use client"
 
 import { useId, useState } from "react"
-import { Check, FolderOpen, Plus } from "lucide-react"
+import useSWR from "swr"
+import { Check, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { HANZI_CATALOG_REFERENCES, HSK_LEVELS } from "@/lib/hanzi-data"
 
 import type { Flashcard, FlashcardCategory } from "@/lib/flashcard"
 
@@ -16,25 +18,28 @@ type CategoryHanziPickerProps = {
 export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCreateCategory }: CategoryHanziPickerProps) {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const sectionId = useId()
-  const selectedCategory = categories.find((category) => category.id === selectedCategoryId)
+  const selectedLevel = HSK_LEVELS.find((level) => selectedCategoryId === `platform-${level}`)
+  const { data, error, isLoading } = useSWR(selectedLevel ? `platform-${selectedLevel}` : null, async () => {
+    const response = await fetch("/api/hanzi/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ characters: HANZI_CATALOG_REFERENCES[selectedLevel!] }),
+    })
+    if (!response.ok) throw new Error("Não foi possível carregar os hanzis.")
+    const payload = await response.json() as { characters: { character: string; pinyin: string[]; meanings: string[] }[] }
+    const cards = new Map(payload.characters.map((entry) => [entry.character, { hanzi: entry.character, pinyin: entry.pinyin.join(", "), meaning: entry.meanings.join("; ") }]))
+    return HANZI_CATALOG_REFERENCES[selectedLevel!].map((hanzi) => cards.get(hanzi) ?? { hanzi, pinyin: "", meaning: "" })
+  })
+  const presetCategories = HSK_LEVELS.map((level, index) => ({ id: `platform-${level}`, name: `HSK ${index + 1}`, cards: selectedLevel === level ? data ?? [] : [], count: HANZI_CATALOG_REFERENCES[level].length }))
+  const allCategories = [...presetCategories, ...categories.map((category) => ({ ...category, count: category.cards.length }))]
+  const selectedCategory = allCategories.find((category) => category.id === selectedCategoryId)
   const addedHanzis = new Set(flashcards.map((card) => card.hanzi))
   const availableCards = selectedCategory?.cards.filter((card) => !addedHanzis.has(card.hanzi)) ?? []
-
-  if (categories.length === 0) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-border p-4">
-        <p className="text-sm text-muted-foreground">Você ainda não criou categorias.</p>
-        <Button type="button" variant="outline" size="sm" onClick={onCreateCategory}>
-          <FolderOpen aria-hidden="true" data-icon="inline-start" /> Criar categoria
-        </Button>
-      </div>
-    )
-  }
 
   return (
     <div className="flex flex-col gap-4">
       <div className="grid gap-2 sm:grid-cols-2" aria-label="Categorias disponíveis">
-        {categories.map((category) => (
+        {allCategories.map((category) => (
           <Button
             key={category.id}
             type="button"
@@ -45,10 +50,12 @@ export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCrea
             onClick={() => setSelectedCategoryId((current) => current === category.id ? null : category.id)}
           >
             <span className="min-w-0 truncate">{category.name}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">{category.cards.length} {category.cards.length === 1 ? "hanzi" : "hanzis"}</span>
+            <span className="shrink-0 text-xs text-muted-foreground">{category.count} {category.count === 1 ? "hanzi" : "hanzis"}</span>
           </Button>
         ))}
       </div>
+
+      <Button type="button" variant="outline" size="sm" className="w-fit" onClick={onCreateCategory}>Criar categoria</Button>
 
       {selectedCategory && (
         <section id={sectionId} aria-label={`Hanzis da categoria ${selectedCategory.name}`} className="flex flex-col gap-3 border-t border-border pt-4">
@@ -63,7 +70,11 @@ export function CategoryHanziPicker({ categories, flashcards, onAddCards, onCrea
               </Button>
             )}
           </div>
-          {selectedCategory.cards.length === 0 ? (
+          {selectedLevel && isLoading ? (
+            <p className="text-sm text-muted-foreground">Carregando hanzis...</p>
+          ) : selectedLevel && error ? (
+            <p className="text-sm text-destructive">Não foi possível carregar os hanzis desta categoria.</p>
+          ) : selectedCategory.cards.length === 0 ? (
             <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Esta categoria ainda não tem hanzis.</p>
           ) : (
             <ul className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" aria-label={`Hanzis de ${selectedCategory.name}`}>

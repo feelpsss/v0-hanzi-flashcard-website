@@ -1,5 +1,7 @@
 import HANZI_HSK_CATALOG from "@/data/generated/hanzi-hsk-catalog.json"
 
+export const HSK_LEVELS = ["hsk1", "hsk2", "hsk3", "hsk4", "hsk5", "hsk6"] as const
+
 export const HANZI_CATALOG_REFERENCES = {
   "aulas": [
     "一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "人", "大",
