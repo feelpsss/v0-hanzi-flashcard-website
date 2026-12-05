@@ -1288,13 +1288,18 @@ export function HanziCatalog({
             <p aria-live="polite" className="text-sm font-medium">
               {shiftSelectedCards.length} {shiftSelectedCards.length === 1 ? "hanzi selecionado" : "hanzis selecionados"}
             </p>
-            <Button type="button" onClick={addShiftSelectionToList}>
-              <Plus data-icon="inline-start" />
-              Adicionar à lista
-            </Button>
-          </div>
-        </div>
-      )}
+  <div className="flex items-center gap-2">
+  <Button type="button" variant="ghost" onClick={() => setShiftSelectedCards([])}>
+  Limpar seleção
+  </Button>
+  <Button type="button" onClick={addShiftSelectionToList}>
+  <Plus data-icon="inline-start" />
+  Adicionar à lista
+  </Button>
+  </div>
+  </div>
+  </div>
+  )}
 
       <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pt-3 shadow-[0_-8px_24px_-18px_rgba(0,0,0,0.45)] backdrop-blur supports-[backdrop-filter]:bg-background/85 lg:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex w-full max-w-7xl items-center gap-3">
