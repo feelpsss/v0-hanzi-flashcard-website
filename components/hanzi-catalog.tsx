@@ -71,6 +71,8 @@ export function HanziCatalog({
   const customSearchRequestsRef = useRef(new Map<string, number>())
   const [dragOverCategoryId, setDragOverCategoryId] = useState<string | null>(null)
   const [dragOverCart, setDragOverCart] = useState(false)
+  const [draggingCards, setDraggingCards] = useState(false)
+  const draggingCardsRef = useRef(false)
   const selectionBoxRef = useRef<HTMLDivElement>(null)
   const selectionGesture = useRef<{
     x: number
@@ -499,6 +501,32 @@ export function HanziCatalog({
     const cardsToDrag = inBatch ? shiftSelectedCards : inCart ? selectedCards : [draggedCard]
     event.dataTransfer.setData("text/plain", JSON.stringify(cardsToDrag))
     event.dataTransfer.effectAllowed = "copy"
+    draggingCardsRef.current = true
+    setDraggingCards(true)
+
+    const preview = document.createElement("div")
+    preview.className = "pointer-events-none fixed left-0 top-0 z-50 flex items-center gap-2 rounded-xl border border-border bg-card p-2 text-card-foreground shadow-xl"
+    for (const dragged of cardsToDrag.slice(0, 3)) {
+      const miniCard = document.createElement("span")
+      miniCard.className = "hanzi-display flex size-10 items-center justify-center rounded-md border border-border bg-background text-2xl"
+      miniCard.lang = "zh"
+      miniCard.textContent = dragged.hanzi
+      preview.appendChild(miniCard)
+    }
+    const count = document.createElement("span")
+    count.className = "rounded-md bg-primary px-2 py-1 text-sm font-semibold text-primary-foreground"
+    count.textContent = String(cardsToDrag.length)
+    preview.appendChild(count)
+    document.body.appendChild(preview)
+    event.dataTransfer.setDragImage(preview, 16, 16)
+    requestAnimationFrame(() => preview.remove())
+  }
+
+  const handleCardDragEnd = () => {
+    draggingCardsRef.current = false
+    setDraggingCards(false)
+    setDragOverCategoryId(null)
+    setDragOverCart(false)
   }
 
   const handleCategoryDragOver = (event: DragEvent<HTMLElement>, categoryId: string) => {
@@ -703,7 +731,7 @@ export function HanziCatalog({
           const alreadyAdded = isAlreadyAdded(card.hanzi)
           const inCart = selectedCards.some((item) => item.hanzi === card.hanzi)
           return (
-            <li key={card.hanzi} className="min-w-0" draggable onDragStart={(event) => handleCardDragStart(event, card)} onDragEnd={() => { setDragOverCategoryId(null); setDragOverCart(false) }}>
+            <li key={card.hanzi} className="min-w-0" draggable onDragStart={(event) => handleCardDragStart(event, card)} onDragEnd={handleCardDragEnd}>
               <button type="button" disabled={alreadyAdded} onClick={() => inCart ? removeCardFromCart(card.hanzi) : addCardToFlashcards(card)} aria-label={alreadyAdded ? `${card.hanzi} já adicionado` : inCart ? `Remover ${card.hanzi} da seleção` : `Selecionar ${card.hanzi}`} className="flex min-h-16 w-full items-center justify-between gap-2 rounded-lg border border-border bg-card p-3 text-left text-card-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
                 <span className="flex min-w-0 items-center gap-2"><span lang="zh" className="hanzi-display text-2xl leading-none">{card.hanzi}</span>{card.pinyin && <span className="truncate text-sm text-muted-foreground">{card.pinyin}</span>}</span>
                 {alreadyAdded || inCart ? <Check aria-hidden="true" className="size-4 shrink-0" /> : <Plus aria-hidden="true" className="size-4 shrink-0" />}
@@ -727,10 +755,7 @@ export function HanziCatalog({
             data-selection-hanzi={card.hanzi}
             draggable
             onDragStart={(event) => handleCardDragStart(event, card)}
-            onDragEnd={() => {
-                  setDragOverCategoryId(null)
-                  setDragOverCart(false)
-                }}
+            onDragEnd={handleCardDragEnd}
             className={cn(
               "group flex h-44 flex-col rounded-lg border-2 bg-card p-3 transition-shadow hover:shadow-lg",
               alreadyAdded ? "border-green-500/60" : "border-border hover:border-primary/50",
@@ -788,10 +813,7 @@ export function HanziCatalog({
                 data-selection-hanzi={entry.character}
                 draggable
                 onDragStart={(event) => handleCardDragStart(event, entry)}
-                onDragEnd={() => {
-                  setDragOverCategoryId(null)
-                  setDragOverCart(false)
-                }}
+                onDragEnd={handleCardDragEnd}
                 className={cn("flex h-44 flex-col rounded-lg border-2 border-border bg-card p-3 transition-all hover:border-primary/50 hover:shadow-lg", inCart && "border-primary ring-1 ring-primary/30", isShiftSelected && "border-amber-500 ring-2 ring-amber-500/30")}
               >
                 <button
@@ -833,7 +855,16 @@ export function HanziCatalog({
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground" {...selectionHandlers}>
+    <div
+      className="min-h-screen bg-background text-foreground"
+      {...selectionHandlers}
+      onDragOver={(event) => {
+        if (draggingCardsRef.current && !event.defaultPrevented) {
+          event.preventDefault()
+          event.dataTransfer.dropEffect = "copy"
+        }
+      }}
+    >
       <Toaster position="top-right" richColors />
       <div ref={selectionBoxRef} aria-hidden="true" className="pointer-events-none fixed z-50 hidden border border-primary bg-primary/15" />
       <header className="border-b bg-background">
@@ -1293,10 +1324,13 @@ export function HanziCatalog({
               event.dataTransfer.dropEffect = "copy"
               setDragOverCart(true)
             }}
-            onDragLeave={() => setDragOverCart(false)}
+            onDragLeave={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragOverCart(false)
+            }}
             onDrop={handleCartDrop}
             className={cn(
               "hidden rounded-xl border bg-card p-4 transition-colors lg:sticky lg:top-6 lg:block",
+              draggingCards && "border-primary/60",
               dragOverCart && "border-primary bg-primary/5 ring-2 ring-primary/30",
             )}
           >
@@ -1307,8 +1341,13 @@ export function HanziCatalog({
               </div>
               <Badge variant="secondary" className="shrink-0">{selectedCards.length}</Badge>
             </div>
+            {draggingCards && (
+              <p className={cn("mb-3 rounded-lg border border-dashed border-primary/60 p-4 text-center text-sm font-medium text-primary", dragOverCart && "bg-primary/10")}>
+                Solte aqui para adicionar os hanzis
+              </p>
+            )}
             {selectedCards.length === 0 ? (
-              <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Sua seleção aparecerá aqui.</p>
+              !draggingCards && <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">Sua seleção aparecerá aqui.</p>
             ) : (
               <ul className="flex max-h-72 flex-wrap gap-2 overflow-y-auto p-1" aria-label="Hanzis selecionados">
                 {selectedCards.map((card) => (
