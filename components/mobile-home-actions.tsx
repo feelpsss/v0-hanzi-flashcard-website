@@ -135,12 +135,8 @@ export function MobileHomeActions({ flashcards, customCategories, studyMode, stu
         <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
           {flashcards.length === 0 ? (
             <Button type="button" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar flashcards</Button>
-          ) : (
-            <>
-              {studyStep === 1 && <Button type="button" variant="outline" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar mais flashcards</Button>}
-              {studyStep === 2 && <Button type="button" className="h-11 w-full" disabled={studyMode === null || !!studySetupError(flashcards, studyMode, readingFormat)} onClick={onStudy}><BookOpen aria-hidden="true" data-icon="inline-start" />Estudar <span className="text-xs opacity-80">{flashcards.length}</span></Button>}
-            </>
-          )}
+          ) : studyStep === 1 && <Button type="button" variant="outline" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar mais flashcards</Button>}
+          <Button type="button" className="h-11 w-full" disabled={flashcards.length === 0 || studyStep !== 2 || studyMode === null || !!studySetupError(flashcards, studyMode, readingFormat)} onClick={onStudy}><BookOpen aria-hidden="true" data-icon="inline-start" />Estudar <span className="text-xs opacity-80">{flashcards.length}</span></Button>
         </div>
       </footer>
 

@@ -758,7 +758,7 @@ export function HomePage({ quizPool }: { quizPool: Pick<HanziCharacterSearchResu
               </>}
             </section>
             {studyStep === 2 && studySetupError(flashcards, studyMode, readingFormat) && <p className="text-sm text-destructive" role="alert">{studySetupError(flashcards, studyMode, readingFormat)}</p>}
-            {studyStep === 2 && flashcards.length > 0 && <Button onClick={() => setView("study")} disabled={sessionFlashcards.length === 0 || studyMode === null || !!studySetupError(flashcards, studyMode, readingFormat)} className="h-16 w-full text-lg"><Play aria-hidden="true" /> Estudar <span className="text-sm">{sessionFlashcards.length} {sessionFlashcards.length === 1 ? "card" : "cards"}</span></Button>}
+            <Button onClick={() => setView("study")} disabled={sessionFlashcards.length === 0 || studyStep !== 2 || studyMode === null || !!studySetupError(flashcards, studyMode, readingFormat)} className="h-16 w-full text-lg"><Play aria-hidden="true" /> Estudar <span className="text-sm">{sessionFlashcards.length} {sessionFlashcards.length === 1 ? "card" : "cards"}</span></Button>
           </div>
         </div>
         </div>
