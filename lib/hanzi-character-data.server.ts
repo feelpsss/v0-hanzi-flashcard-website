@@ -1,6 +1,7 @@
 import "server-only"
 
 import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 
 import type {
   HanziCharacter,
@@ -8,7 +9,7 @@ import type {
   HanziCharacterSearchOptions,
 } from "@/lib/hanzi-character"
 
-const datasetUrl = new URL("../data/generated/hanzi-characters.json", import.meta.url)
+const datasetUrl = join(process.cwd(), "data/generated/hanzi-characters.json")
 
 let datasetPromise: Promise<HanziCharacterDataset> | undefined
 let characterIndexPromise: Promise<Map<string, HanziCharacter>> | undefined

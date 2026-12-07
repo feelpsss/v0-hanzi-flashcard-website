@@ -23,6 +23,9 @@
   --accent-foreground: hsl(250, 30%, 20%);
   --destructive: hsl(25, 75%, 55%);
   --destructive-foreground: hsl(0, 0%, 99%);
+  --quiz-correct: hsl(145, 65%, 28%);
+  --quiz-incorrect: hsl(0, 70%, 40%);
+  --quiz-feedback-foreground: hsl(0, 0%, 100%);
   --border: hsl(0, 0%, 90%);
   --input: hsl(0, 0%, 90%);
   --ring: hsl(250, 70%, 45%);
@@ -97,6 +100,9 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-quiz-correct: var(--quiz-correct);
+  --color-quiz-incorrect: var(--quiz-incorrect);
+  --color-quiz-feedback-foreground: var(--quiz-feedback-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

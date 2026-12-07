@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
-import useSWR from "swr"
 import Image from "next/image"
 import { useSwipeable } from "react-swipeable"
 import { ArrowLeft, ArrowRight, HelpCircle, RotateCw } from "lucide-react"
@@ -9,11 +8,11 @@ import { Button } from "@/components/ui/button"
 import { HanziDrawing } from "@/components/hanzi-drawing"
 import { TutorialOverlay } from "@/components/tutorial-overlay"
 import { primaryMeaning, splitMeanings, type Flashcard, type ReadingFormat, type StudyMode as StudyModeType, type StudyResults } from "@/lib/flashcard"
-import { HANZI_CATALOG_REFERENCES } from "@/lib/hanzi-data"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 
 type Props = {
   flashcards: Flashcard[]
+  quizPool: QuizEntry[]
   onComplete: (results: StudyResults) => void
   onBack: () => void
   darkMode: boolean
@@ -27,17 +26,10 @@ const normalize = (value: string) => value.trim().toLocaleLowerCase()
 const readings = (value: string) => value.split(/[,;，]/).map((part) => part.trim()).filter(Boolean)
 
 type QuizEntry = Pick<HanziCharacterSearchResult, "character" | "pinyin" | "meanings">
+const UNKNOWN_ANSWER = "__unknown_answer__"
 
-async function fetchPool(): Promise<QuizEntry[]> {
-  const characters = [...new Set([...HANZI_CATALOG_REFERENCES.aulas, ...HANZI_CATALOG_REFERENCES.hsk1, ...HANZI_CATALOG_REFERENCES.hsk2])]
-  const response = await fetch("/api/hanzi/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ characters }) })
-  if (!response.ok) throw new Error("Não foi possível carregar as alternativas da biblioteca.")
-  const data = await response.json() as { characters: QuizEntry[] }
-  return data.characters
-}
-
-export function StudyMode({ flashcards, onComplete, studyMode, readingFormat, showMeaningPinyin }: Props) {
-  const [cards, setCards] = useState<Flashcard[]>([])
+export function StudyMode({ flashcards, quizPool: pool, onComplete, studyMode, readingFormat, showMeaningPinyin }: Props) {
+  const [cards] = useState<Flashcard[]>(() => shuffle(flashcards))
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [correct, setCorrect] = useState<Flashcard[]>([])
@@ -51,15 +43,13 @@ export function StudyMode({ flashcards, onComplete, studyMode, readingFormat, sh
   const locked = useRef(false)
   const timers = useRef<ReturnType<typeof setTimeout>[]>([])
   const isQuiz = studyMode === "meaning" || (studyMode === "reading" && readingFormat === "quiz")
-  const { data: pool, error: poolError, mutate } = useSWR(isQuiz ? "study-quiz-pool" : null, fetchPool, { revalidateOnFocus: false })
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setCards(shuffle(flashcards))
       if (studyMode === "reading" && readingFormat === "flashcard" && !localStorage.getItem("hanzi-tutorial-seen")) setShowTutorial(true)
     }, 0)
     return () => clearTimeout(timer)
-  }, [flashcards, studyMode, readingFormat])
+  }, [studyMode, readingFormat])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
   const card = cards[index]
@@ -113,6 +103,11 @@ export function StudyMode({ flashcards, onComplete, studyMode, readingFormat, sh
     if (event.code === "Escape" && !selected && !exit) { setShowQuit(true); return }
     const target = event.target as HTMLElement | null
     if (target?.closest("input, textarea, select") || (target?.closest("button") && event.code === "Space")) return
+    if (isQuiz && !selected && !exit && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      const choice = Number(event.key)
+      if (choice >= 1 && choice <= 4 && options.length === 4) { event.preventDefault(); selectOption(options[choice - 1]); return }
+      if (choice === 5) { event.preventDefault(); selectOption(UNKNOWN_ANSWER); return }
+    }
     if (!isQuiz && studyMode === "reading" && event.code === "Space" && !flipped) { event.preventDefault(); setFlipped(true) }
     else if (!isQuiz && flipped && event.code === "ArrowRight") finishCard(true)
     else if (!isQuiz && flipped && event.code === "ArrowLeft") finishCard(false)
@@ -144,7 +139,7 @@ export function StudyMode({ flashcards, onComplete, studyMode, readingFormat, sh
         {studyMode === "writing" && flipped && <div className="flex h-96 w-full animate-in fade-in slide-in-from-left-8 duration-500 flex-col items-center justify-center gap-4 rounded-xl border-2 border-border bg-card p-4 text-card-foreground shadow-xl" style={{ animationDelay: "600ms", animationFillMode: "backwards" }}><p className="text-sm font-medium">Seu desenho</p>{drawing ? <Image src={drawing} alt="Seu desenho para comparação" width={600} height={600} unoptimized className="w-full max-w-64" /> : <span lang="zh" className="hanzi-display text-7xl">{typedDrawing}</span>}</div>}
       </div>
       <div className="flex w-full max-w-md flex-col gap-3">
-        {isQuiz ? <><p className="text-center text-sm text-muted-foreground">{studyMode === "meaning" ? "Qual é o significado principal?" : "Qual é o pinyin?"}</p>{poolError ? <div className="flex flex-col gap-2"><p className="text-sm text-destructive">Não foi possível carregar as alternativas.</p><Button variant="outline" onClick={() => void mutate()}>Tentar novamente</Button></div> : !pool ? <p className="text-center text-sm text-muted-foreground">Carregando alternativas...</p> : missingOptions ? <p className="text-center text-sm text-destructive">Não há alternativas suficientes para este card.</p> : <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Alternativas">{options.map((option) => <Button key={option} type="button" variant="outline" disabled={selected !== null} onClick={() => selectOption(option)} className={`h-auto min-h-12 whitespace-normal text-center ${selected && option === answer ? "border-primary bg-primary/10 text-foreground" : selected === option ? "border-destructive bg-destructive/10 text-foreground" : ""}`}>{option}</Button>)}</div>}{selected && <p role="status" className="text-center font-semibold">{selected === answer ? "Você acertou!" : `Você errou. Resposta: ${answer}`}</p>}</> : studyMode === "writing" && !flipped ? <Button className="h-14" disabled={!drawing && !typedDrawing.trim()} onClick={() => setFlipped(true)}>Pronto!</Button> : <div className="flex gap-3"><Button variant="destructive" className="h-14 flex-1" disabled={!flipped || !!exit} onClick={() => finishCard(false)}><ArrowLeft aria-hidden="true" /> Errei</Button><Button className="h-14 flex-1" disabled={!flipped || !!exit} onClick={() => finishCard(true)}>Acertei <ArrowRight aria-hidden="true" /></Button></div>}
+        {isQuiz ? <><p className="text-center text-sm text-muted-foreground">{studyMode === "meaning" ? "Qual é o significado principal?" : "Qual é o pinyin?"}</p>{missingOptions ? <p className="text-center text-sm text-destructive">Não há alternativas suficientes para este card.</p> : <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="group" aria-label="Alternativas">{options.map((option, optionIndex) => <Button key={option} type="button" variant="outline" disabled={selected !== null} onClick={() => selectOption(option)} className={`h-auto min-h-12 whitespace-normal text-center disabled:opacity-100 ${selected && option === answer ? "border-quiz-correct bg-quiz-correct text-quiz-feedback-foreground dark:border-quiz-correct dark:bg-quiz-correct" : selected === option ? "border-quiz-incorrect bg-quiz-incorrect text-quiz-feedback-foreground dark:border-quiz-incorrect dark:bg-quiz-incorrect" : ""}`}><span aria-hidden="true" className="font-semibold">{optionIndex + 1}.</span> {option}{selected && option === answer && <span className="sr-only"> — resposta correta</span>}{selected === option && option !== answer && <span className="sr-only"> — resposta incorreta</span>}</Button>)}</div>}<Button type="button" variant="outline" disabled={selected !== null} onClick={() => selectOption(UNKNOWN_ANSWER)} className={`h-12 disabled:opacity-100 ${selected === UNKNOWN_ANSWER ? "border-quiz-incorrect bg-quiz-incorrect text-quiz-feedback-foreground dark:border-quiz-incorrect dark:bg-quiz-incorrect" : ""}`}><span aria-hidden="true" className="font-semibold">5.</span> Não sei</Button>{selected && <p role="status" className="text-center font-semibold">{selected === answer ? "Você acertou!" : selected === UNKNOWN_ANSWER ? `Você não soube. Resposta: ${answer}` : `Você errou. Resposta: ${answer}`}</p>}<p className="text-center text-sm text-muted-foreground">Use as teclas 1 a 4 para responder ou 5 para não sei.</p></> : studyMode === "writing" && !flipped ? <Button className="h-14" disabled={!drawing && !typedDrawing.trim()} onClick={() => setFlipped(true)}>Pronto!</Button> : <div className="flex gap-3"><Button variant="destructive" className="h-14 flex-1" disabled={!flipped || !!exit} onClick={() => finishCard(false)}><ArrowLeft aria-hidden="true" /> Errei</Button><Button className="h-14 flex-1" disabled={!flipped || !!exit} onClick={() => finishCard(true)}>Acertei <ArrowRight aria-hidden="true" /></Button></div>}
         <Button variant="outline" onClick={() => setShowQuit(true)} disabled={!!selected || !!exit}>Encerrar estudo (ESC)</Button>
         {!isQuiz && <p className="text-center text-sm text-muted-foreground">{studyMode === "writing" ? "Compare seu desenho e avalie sua resposta." : "Espaço para virar · ← errei · → acertei"}</p>}
       </div>
