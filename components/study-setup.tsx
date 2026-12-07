@@ -1,7 +1,6 @@
 "use client"
 
 import { useId } from "react"
-import { Button } from "@/components/ui/button"
 import type { Flashcard, StudyMode, ReadingFormat } from "@/lib/flashcard"
 
 type Props = {
@@ -23,7 +22,7 @@ export function StudySetup({ cards, step, onStepChange, mode, onModeChange, form
       <button type="button" onClick={() => onStepChange(1)} aria-current={step === 1 ? "step" : undefined} className={`flex flex-1 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm ${step === 1 ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground"}`}><span className="font-semibold">1</span> Hanzis</button>
       <button type="button" disabled={cards.length === 0} onClick={() => onStepChange(2)} aria-current={step === 2 ? "step" : undefined} className={`flex flex-1 items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm disabled:opacity-50 ${step === 2 ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground"}`}><span className="font-semibold">2</span> Modo</button>
     </div>
-    {step === 1 ? <div className="flex flex-col gap-3"><div><h3 className="font-semibold">Adicione hanzis para estudar</h3><p className="text-sm text-muted-foreground">Escolha os hanzis usando as opções de adição.</p></div><Button type="button" variant="outline" disabled={cards.length === 0} onClick={() => onStepChange(2)}>Continuar para o modo de estudo</Button></div> : <div className="flex flex-col gap-3"><div><h3 className="font-semibold">Selecione o modo de estudo</h3><p className="text-sm text-muted-foreground">Escolha como deseja praticar seus hanzis.</p></div>
+    {step === 1 ? <div><h3 className="font-semibold">Adicione hanzis para estudar</h3><p className="text-sm text-muted-foreground">Escolha os hanzis usando as opções de adição.</p></div> : <div className="flex flex-col gap-3"><div><h3 className="font-semibold">Selecione o modo de estudo</h3><p className="text-sm text-muted-foreground">Escolha como deseja praticar seus hanzis.</p></div>
       <div role="group" aria-label="Modo de estudo" className="flex flex-col gap-2">
         {([['reading', 'Reconhecer caracteres', 'Identifique a pronúncia'], ['writing', 'Escrever caracteres', 'Pratique o desenho dos hanzis'], ['meaning', 'Entender significados', 'Associe o caractere ao significado']] as const).map(([value, label, description]) => <button key={value} type="button" onClick={() => onModeChange(value)} aria-pressed={mode === value} className={`rounded-lg border px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${mode === value ? "border-primary bg-primary/10 text-foreground" : "border-border bg-background text-foreground hover:bg-accent"}`}><span className="block text-sm font-medium">{label}</span><span className="block text-sm text-muted-foreground">{description}</span></button>)}
       </div>

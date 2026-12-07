@@ -126,7 +126,8 @@ export function MobileHomeActions({ flashcards, customCategories, studyMode, stu
             <div className="flex flex-col gap-2"><label htmlFor="mobile-category-name" className="text-sm font-medium">Nome da categoria</label><Input id="mobile-category-name" value={categoryName} onChange={(event) => onCategoryNameChange(event.target.value)} placeholder="Ex.: Vocabulário da semana" />{categoryName.trim() && categoryNameExists && <p className="text-sm text-destructive" role="alert">Já existe uma categoria com esse nome.</p>}<div className="grid grid-cols-2 gap-2"><Button type="button" variant="outline" onClick={onCancelCategory}>Cancelar</Button><Button type="button" disabled={!categoryName.trim() || categoryNameExists || flashcards.length === 0} onClick={onCreateCategory}>Salvar categoria</Button></div></div>
           ) : (
             <div className="grid grid-cols-3 gap-2"><Button type="button" variant="outline" size="sm" className="h-auto min-h-12 flex-col gap-1 px-1 py-2 text-xs" disabled={flashcards.length === 0} onClick={onExport}><Download aria-hidden="true" />Exportar</Button><Button type="button" variant="outline" size="sm" className="h-auto min-h-12 flex-col gap-1 px-1 py-2 text-xs" onClick={onImport}><Upload aria-hidden="true" />Importar</Button><Button type="button" variant="outline" size="sm" className="h-auto min-h-12 flex-col gap-1 px-1 py-2 text-xs" disabled={flashcards.length === 0} onClick={onToggleCategoryForm}><FolderPlus aria-hidden="true" />Categoria</Button></div>
-          )}</>}
+          )}
+          <Button type="button" disabled={flashcards.length === 0} onClick={() => onStudyStepChange(2)}>Continuar</Button></>}
         </section>
         {studyStep === 2 && studySetupError(flashcards, studyMode, readingFormat) && <p className="text-sm text-destructive" role="alert">{studySetupError(flashcards, studyMode, readingFormat)}</p>}
       </section>
@@ -137,7 +138,7 @@ export function MobileHomeActions({ flashcards, customCategories, studyMode, stu
           ) : (
             <>
               {studyStep === 1 && <Button type="button" variant="outline" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar mais flashcards</Button>}
-              <Button type="button" className="h-11 w-full" disabled={studyStep !== 2 || studyMode === null || !!studySetupError(flashcards, studyMode, readingFormat)} onClick={onStudy}><BookOpen aria-hidden="true" data-icon="inline-start" />Estudar <span className="text-xs opacity-80">{flashcards.length}</span></Button>
+              {studyStep === 2 && <Button type="button" className="h-11 w-full" disabled={studyMode === null || !!studySetupError(flashcards, studyMode, readingFormat)} onClick={onStudy}><BookOpen aria-hidden="true" data-icon="inline-start" />Estudar <span className="text-xs opacity-80">{flashcards.length}</span></Button>}
             </>
           )}
         </div>
