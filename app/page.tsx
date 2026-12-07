@@ -740,23 +740,30 @@ export default function HomePage() {
               </div>
 
               <div className="flex flex-col gap-3 border-t border-border pt-4" aria-labelledby="study-mode-title">
-                <h3 id="study-mode-title" className="text-sm font-medium">Modo de estudo</h3>
-                <div className="inline-flex w-full items-center rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo">
+                <h3 id="study-mode-title" className="text-sm font-medium">Selecione o que deseja estudar</h3>
+                <div className="flex w-full flex-col rounded-lg border border-border bg-muted p-1" role="group" aria-labelledby="study-mode-title">
                   <button
                     type="button"
                     onClick={() => handleStudyModeChange("reading")}
-                    className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`rounded-md px-3 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                     aria-pressed={studyMode === "reading"}
                   >
-                    Leitura
+                    Reconhecer caracteres
                   </button>
                   <button
                     type="button"
                     onClick={() => handleStudyModeChange("writing")}
-                    className={`flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`rounded-md px-3 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                     aria-pressed={studyMode === "writing"}
                   >
-                    Escrita
+                    Escrever caracteres
+                  </button>
+                  <button
+                    type="button"
+                    disabled
+                    className="rounded-md px-3 py-1.5 text-left text-sm font-medium text-muted-foreground opacity-60"
+                  >
+                    Entender significados <span className="text-xs">(em breve)</span>
                   </button>
                 </div>
                 <Button
