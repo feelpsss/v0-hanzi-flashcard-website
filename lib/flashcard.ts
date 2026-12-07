@@ -1,3 +1,14 @@
+export type StudyMode = "reading" | "writing" | "meaning"
+export type ReadingFormat = "flashcard" | "quiz"
+
+export function splitMeanings(meaning: string): string[] {
+  return meaning.split(/[;,]/).map((value) => value.trim()).filter(Boolean)
+}
+
+export function primaryMeaning(meaning: string): string {
+  return splitMeanings(meaning)[0] ?? ""
+}
+
 export interface Flashcard {
   hanzi: string
   pinyin: string

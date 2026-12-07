@@ -11,13 +11,20 @@ import { CategoryHanziPicker } from "@/components/category-hanzi-picker"
 import { ListHanziPicker } from "@/components/list-hanzi-picker"
 import { FileHanziPicker } from "@/components/file-hanzi-picker"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
-import type { Flashcard, FlashcardCategory } from "@/lib/flashcard"
+import type { Flashcard, FlashcardCategory, StudyMode, ReadingFormat } from "@/lib/flashcard"
+import { StudySetup, studySetupError } from "@/components/study-setup"
 
 type JourneySource = "library" | "categories" | "list" | "file"
 type MobileHomeActionsProps = {
   flashcards: Flashcard[]
   customCategories: FlashcardCategory[]
-  studyMode: "reading" | "writing" | null
+  studyMode: StudyMode | null
+  studyStep: 1 | 2
+  onStudyStepChange: (step: 1 | 2) => void
+  readingFormat: ReadingFormat
+  onReadingFormatChange: (format: ReadingFormat) => void
+  showMeaningPinyin: boolean
+  onShowMeaningPinyinChange: (value: boolean) => void
   searchQuery: string
   searchResults: HanziCharacterSearchResult[]
   selectedResultIndex: number
@@ -27,7 +34,7 @@ type MobileHomeActionsProps = {
   hasMoreResults: boolean
   isCreatingCategory: boolean
   categoryName: string
-  onStudyModeChange: (mode: "reading" | "writing") => void
+  onStudyModeChange: (mode: StudyMode) => void
   onStudy: () => void
   onOpenCatalog: () => void
   onAddCategory: (cards: Flashcard[]) => void
@@ -51,7 +58,7 @@ const sources: { id: JourneySource; label: string }[] = [
   { id: "file", label: "Arquivo" },
 ]
 
-export function MobileHomeActions({ flashcards, customCategories, studyMode, searchQuery, searchResults, selectedResultIndex, isSearching, hasSearched, searchError, hasMoreResults, isCreatingCategory, categoryName, onStudyModeChange, onStudy, onOpenCatalog, onAddCategory, onDeleteCard, onExport, onImport, onCreateCategory, onToggleCategoryForm, onCancelCategory, onCategoryNameChange, onSearchChange, onSearchKeyDown, onLoadMoreResults }: MobileHomeActionsProps) {
+export function MobileHomeActions({ flashcards, customCategories, studyMode, studyStep, onStudyStepChange, readingFormat, onReadingFormatChange, showMeaningPinyin, onShowMeaningPinyinChange, searchQuery, searchResults, selectedResultIndex, isSearching, hasSearched, searchError, hasMoreResults, isCreatingCategory, categoryName, onStudyModeChange, onStudy, onOpenCatalog, onAddCategory, onDeleteCard, onExport, onImport, onCreateCategory, onToggleCategoryForm, onCancelCategory, onCategoryNameChange, onSearchChange, onSearchKeyDown, onLoadMoreResults }: MobileHomeActionsProps) {
   const [open, setOpen] = useState(false)
   const [journeySource, setJourneySource] = useState<JourneySource>("library")
   const [reviewing, setReviewing] = useState(false)
@@ -104,22 +111,24 @@ export function MobileHomeActions({ flashcards, customCategories, studyMode, sea
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           <Button type="button" variant="ghost" className="h-14 w-full justify-start gap-3 rounded-none px-4 text-left text-base" onClick={onOpenCatalog}><Library aria-hidden="true" className="size-5 text-primary" />Acessar biblioteca</Button>
         </div>
-        <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4" aria-labelledby="mobile-collection-title">
-          <div className="flex items-center justify-between gap-2">
+        <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4" aria-label="Preparação do estudo">
+          <StudySetup cards={flashcards} step={flashcards.length ? studyStep : 1} onStepChange={onStudyStepChange} mode={studyMode} onModeChange={onStudyModeChange} format={readingFormat} onFormatChange={onReadingFormatChange} showPinyin={showMeaningPinyin} onShowPinyinChange={onShowMeaningPinyinChange} />
+          {(studyStep === 1 || flashcards.length === 0) && <><div className="flex items-center justify-between gap-2">
             <h2 id="mobile-collection-title" className="flex items-center gap-2 font-semibold"><BookOpen aria-hidden="true" className="size-4 text-primary" />Seus flashcards</h2>
             <span className="text-sm text-muted-foreground">{flashcards.length} {flashcards.length === 1 ? "adicionado" : "adicionados"}</span>
           </div>
           {flashcards.length ? (
             <ul aria-label="Flashcards adicionados" className="flex flex-wrap gap-2">
-              {flashcards.map((card, index) => <li key={`${card.hanzi}-${index}`} className="relative flex size-11 items-center justify-center rounded-md border border-border bg-background text-2xl"><span lang="zh">{card.hanzi}</span><button type="button" onClick={() => onDeleteCard(index)} aria-label={`Remover ${card.hanzi}`} className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground">×</button></li>)}
+              {flashcards.map((card, index) => <li key={`${card.hanzi}-${index}`} className="relative flex size-11 items-center justify-center rounded-md border border-border bg-background text-2xl"><span lang="zh" className="hanzi-display">{card.hanzi}</span><button type="button" onClick={() => onDeleteCard(index)} aria-label={`Remover ${card.hanzi}`} className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground">×</button></li>)}
             </ul>
           ) : <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">Adicione flashcards para vê-los aqui.</p>}
           {isCreatingCategory ? (
             <div className="flex flex-col gap-2"><label htmlFor="mobile-category-name" className="text-sm font-medium">Nome da categoria</label><Input id="mobile-category-name" value={categoryName} onChange={(event) => onCategoryNameChange(event.target.value)} placeholder="Ex.: Vocabulário da semana" />{categoryName.trim() && categoryNameExists && <p className="text-sm text-destructive" role="alert">Já existe uma categoria com esse nome.</p>}<div className="grid grid-cols-2 gap-2"><Button type="button" variant="outline" onClick={onCancelCategory}>Cancelar</Button><Button type="button" disabled={!categoryName.trim() || categoryNameExists || flashcards.length === 0} onClick={onCreateCategory}>Salvar categoria</Button></div></div>
           ) : (
             <div className="grid grid-cols-3 gap-2"><Button type="button" variant="outline" size="sm" className="h-auto min-h-12 flex-col gap-1 px-1 py-2 text-xs" disabled={flashcards.length === 0} onClick={onExport}><Download aria-hidden="true" />Exportar</Button><Button type="button" variant="outline" size="sm" className="h-auto min-h-12 flex-col gap-1 px-1 py-2 text-xs" onClick={onImport}><Upload aria-hidden="true" />Importar</Button><Button type="button" variant="outline" size="sm" className="h-auto min-h-12 flex-col gap-1 px-1 py-2 text-xs" disabled={flashcards.length === 0} onClick={onToggleCategoryForm}><FolderPlus aria-hidden="true" />Categoria</Button></div>
-          )}
+          )}</>}
         </section>
+        {studyStep === 2 && studySetupError(flashcards, studyMode, readingFormat) && <p className="text-sm text-destructive" role="alert">{studySetupError(flashcards, studyMode, readingFormat)}</p>}
       </section>
       <footer className="sticky bottom-0 z-40 -mx-4 mt-auto border-t border-border bg-background/95 px-4 pt-3 backdrop-blur md:hidden" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex w-full max-w-xl flex-col gap-2">
@@ -127,10 +136,8 @@ export function MobileHomeActions({ flashcards, customCategories, studyMode, sea
             <Button type="button" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar flashcards</Button>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Modo de estudo</p><div className="inline-flex rounded-lg border border-border bg-muted p-1" role="group" aria-label="Modo de estudo"><button type="button" onClick={() => onStudyModeChange("reading")} aria-pressed={studyMode === "reading"} className={`rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>Leitura</button><button type="button" onClick={() => onStudyModeChange("writing")} aria-pressed={studyMode === "writing"} className={`rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>Escrita</button></div></div>
-              {studyMode === null && <p className="text-sm text-muted-foreground">Escolha um modo de estudo para começar.</p>}
-              <Button type="button" variant="outline" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar mais flashcards</Button>
-              <Button type="button" className="h-11 w-full" disabled={studyMode === null} onClick={onStudy}><BookOpen aria-hidden="true" data-icon="inline-start" />Estudar <span className="text-xs opacity-80">{flashcards.length}</span></Button>
+              {studyStep === 1 && <Button type="button" variant="outline" className="h-11 w-full" onClick={openJourney}><Plus aria-hidden="true" data-icon="inline-start" />Adicionar mais flashcards</Button>}
+              <Button type="button" className="h-11 w-full" disabled={studyStep !== 2 || studyMode === null || !!studySetupError(flashcards, studyMode, readingFormat)} onClick={onStudy}><BookOpen aria-hidden="true" data-icon="inline-start" />Estudar <span className="text-xs opacity-80">{flashcards.length}</span></Button>
             </>
           )}
         </div>

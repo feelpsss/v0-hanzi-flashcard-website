@@ -1,347 +1,153 @@
 "use client"
 
-import { useState, useEffect, useEffectEvent } from "react"
-import type { Flashcard, StudyResults } from "@/lib/flashcard"
-import { Button } from "@/components/ui/button"
-import { ArrowLeft, ArrowRight, RotateCw, HelpCircle, Loader2 } from "lucide-react"
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react"
+import useSWR from "swr"
+import Image from "next/image"
 import { useSwipeable } from "react-swipeable"
-import { TutorialOverlay } from "./tutorial-overlay"
+import { ArrowLeft, ArrowRight, HelpCircle, RotateCw } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { HanziDrawing } from "@/components/hanzi-drawing"
+import { TutorialOverlay } from "@/components/tutorial-overlay"
+import { primaryMeaning, splitMeanings, type Flashcard, type ReadingFormat, type StudyMode as StudyModeType, type StudyResults } from "@/lib/flashcard"
+import { HANZI_CATALOG_REFERENCES } from "@/lib/hanzi-data"
+import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
 
-interface StudyModeProps {
+type Props = {
   flashcards: Flashcard[]
   onComplete: (results: StudyResults) => void
   onBack: () => void
   darkMode: boolean
-  studyMode: "reading" | "writing"
+  studyMode: StudyModeType
+  readingFormat: ReadingFormat
+  showMeaningPinyin: boolean
 }
 
-export function StudyMode({ flashcards, onComplete, studyMode }: StudyModeProps) {
-  const [currentIndex, setCurrentIndex] = useState(0)
-  const [isFlipped, setIsFlipped] = useState(false)
+const shuffle = <T,>(items: T[]) => [...items].sort(() => Math.random() - 0.5)
+const normalize = (value: string) => value.trim().toLocaleLowerCase()
+const readings = (value: string) => value.split(/[,;，]/).map((part) => part.trim()).filter(Boolean)
+
+type QuizEntry = Pick<HanziCharacterSearchResult, "character" | "pinyin" | "meanings">
+
+async function fetchPool(): Promise<QuizEntry[]> {
+  const characters = [...new Set([...HANZI_CATALOG_REFERENCES.aulas, ...HANZI_CATALOG_REFERENCES.hsk1, ...HANZI_CATALOG_REFERENCES.hsk2])]
+  const response = await fetch("/api/hanzi/search", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ characters }) })
+  if (!response.ok) throw new Error("Não foi possível carregar as alternativas da biblioteca.")
+  const data = await response.json() as { characters: QuizEntry[] }
+  return data.characters
+}
+
+export function StudyMode({ flashcards, onComplete, studyMode, readingFormat, showMeaningPinyin }: Props) {
+  const [cards, setCards] = useState<Flashcard[]>([])
+  const [index, setIndex] = useState(0)
+  const [flipped, setFlipped] = useState(false)
   const [correct, setCorrect] = useState<Flashcard[]>([])
   const [incorrect, setIncorrect] = useState<Flashcard[]>([])
-  const [shuffledCards, setShuffledCards] = useState<Flashcard[]>([])
-  const [isTransitioning, setIsTransitioning] = useState(false)
+  const [exit, setExit] = useState<"left" | "right" | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [drawing, setDrawing] = useState<string | null>(null)
+  const [typedDrawing, setTypedDrawing] = useState("")
   const [showTutorial, setShowTutorial] = useState(false)
-  const [showQuitModal, setShowQuitModal] = useState(false)
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [exitDirection, setExitDirection] = useState<"left" | "right" | null>(null)
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const shuffled = [...flashcards].sort(() => Math.random() - 0.5)
-      setShuffledCards(shuffled)
-      if (!localStorage.getItem("hanzi-tutorial-seen")) setShowTutorial(true)
-    }, 0)
-    return () => window.clearTimeout(timer)
-  }, [flashcards])
+  const [showQuit, setShowQuit] = useState(false)
+  const locked = useRef(false)
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const isQuiz = studyMode === "meaning" || (studyMode === "reading" && readingFormat === "quiz")
+  const { data: pool, error: poolError, mutate } = useSWR(isQuiz ? "study-quiz-pool" : null, fetchPool, { revalidateOnFocus: false })
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setIsTransitioning(false)
-    }, 50)
-
+      setCards(shuffle(flashcards))
+      if (studyMode === "reading" && readingFormat === "flashcard" && !localStorage.getItem("hanzi-tutorial-seen")) setShowTutorial(true)
+    }, 0)
     return () => clearTimeout(timer)
-  }, [currentIndex])
+  }, [flashcards, studyMode, readingFormat])
+  useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
-  const swipeHandlers = useSwipeable({
-    onSwipedLeft: () => {
-      if (isFlipped) handleIncorrect()
-    },
-    onSwipedRight: () => {
-      if (isFlipped) handleCorrect()
-    },
-    onTap: () => {
-      if (!isFlipped) {
-        setIsFlipped(true)
+  const card = cards[index]
+  const answer = card ? (studyMode === "meaning" ? primaryMeaning(card.meaning) : readings(card.pinyin)[0] ?? "") : ""
+  const options = useMemo(() => {
+    if (!isQuiz || !card || !pool || !answer) return []
+    const excluded = new Set((studyMode === "meaning" ? splitMeanings(card.meaning) : readings(card.pinyin)).map(normalize))
+    const candidates = pool.flatMap((entry) => studyMode === "meaning" ? [primaryMeaning(entry.meanings.join("; "))] : entry.pinyin)
+      .map((value) => value.trim())
+      .filter((value) => value && !excluded.has(normalize(value)) && (studyMode === "meaning" ? value.length <= 60 && !/^\(|surname/i.test(value) && !/\p{Script=Han}/u.test(value) : /^[a-züāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]+$/i.test(value)))
+    const unique = [...new Map(candidates.map((value) => [normalize(value), value])).values()]
+    return shuffle([answer, ...shuffle(unique).slice(0, 3)])
+  }, [isQuiz, card, pool, answer, studyMode])
+
+  const finishCard = (isCorrect: boolean) => {
+    if (locked.current || !card) return
+    locked.current = true
+    setExit(isCorrect ? "right" : "left")
+    const nextCorrect = isCorrect ? [...correct, card] : correct
+    const nextIncorrect = isCorrect ? incorrect : [...incorrect, card]
+    timers.current.push(setTimeout(() => {
+      if (index + 1 >= cards.length) {
+        onComplete({ correct: nextCorrect, incorrect: nextIncorrect, unstudied: [] })
+      } else {
+        setCorrect(nextCorrect)
+        setIncorrect(nextIncorrect)
+        setIndex(index + 1)
+        setFlipped(false)
+        setSelected(null)
+        setDrawing(null)
+        setTypedDrawing("")
+        setExit(null)
+        locked.current = false
       }
-    },
+    }, 350))
+  }
+  const selectOption = (option: string) => {
+    if (selected || locked.current) return
+    setSelected(option)
+    setFlipped(true)
+    timers.current.push(setTimeout(() => finishCard(option === answer), 1800))
+  }
+  const swipeHandlers = useSwipeable({
+    onSwipedLeft: () => { if (!isQuiz && flipped) finishCard(false) },
+    onSwipedRight: () => { if (!isQuiz && flipped) finishCard(true) },
+    onTap: () => { if (studyMode === "reading" && !isQuiz && !flipped) setFlipped(true) },
     trackMouse: true,
   })
-
-  const handleCorrect = () => {
-    setExitDirection("right")
-    setTimeout(() => {
-      const updatedCorrect = [...correct, shuffledCards[currentIndex]]
-      setCorrect(updatedCorrect)
-      moveToNext(updatedCorrect, incorrect)
-      setExitDirection(null)
-    }, 300)
-  }
-
-  const handleIncorrect = () => {
-    setExitDirection("left")
-    setTimeout(() => {
-      const updatedIncorrect = [...incorrect, shuffledCards[currentIndex]]
-      setIncorrect(updatedIncorrect)
-      moveToNext(correct, updatedIncorrect)
-      setExitDirection(null)
-    }, 300)
-  }
-
-  const moveToNext = (currentCorrect: Flashcard[], currentIncorrect: Flashcard[]) => {
-    if (currentIndex + 1 >= shuffledCards.length) {
-      onComplete({ correct: currentCorrect, incorrect: currentIncorrect, unstudied: [] })
-    } else {
-      setIsTransitioning(true)
-      setTimeout(() => {
-        setIsFlipped(false)
-        setCurrentIndex(currentIndex + 1)
-      }, 100)
-    }
-  }
-
-  const handleQuitStudy = () => {
-    setShowQuitModal(true)
-  }
-
-  const handleKeyPress = useEffectEvent((e: KeyboardEvent) => {
-    if (e.code === "Escape") {
-      e.preventDefault()
-      handleQuitStudy()
-    } else if (e.code === "Space" && !isFlipped) {
-      e.preventDefault()
-      setIsFlipped(true)
-    } else if (e.code === "ArrowRight" && isFlipped) {
-      handleCorrect()
-    } else if (e.code === "ArrowLeft" && isFlipped) {
-      handleIncorrect()
-    }
+  const handleKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.isComposing || event.keyCode === 229 || showTutorial || showQuit) return
+    if (event.code === "Escape" && !selected && !exit) { setShowQuit(true); return }
+    const target = event.target as HTMLElement | null
+    if (target?.closest("input, textarea, select") || (target?.closest("button") && event.code === "Space")) return
+    if (!isQuiz && studyMode === "reading" && event.code === "Space" && !flipped) { event.preventDefault(); setFlipped(true) }
+    else if (!isQuiz && flipped && event.code === "ArrowRight") finishCard(true)
+    else if (!isQuiz && flipped && event.code === "ArrowLeft") finishCard(false)
   })
-
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => handleKeyPress(event)
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
+    const listener = (event: KeyboardEvent) => handleKey(event)
+    window.addEventListener("keydown", listener)
+    return () => window.removeEventListener("keydown", listener)
   }, [])
 
-  const handleConfirmQuit = () => {
-    setIsProcessing(true)
-    setShowQuitModal(false)
-
-    setTimeout(() => {
-      const unstudied = shuffledCards.slice(currentIndex)
-      onComplete({ correct, incorrect, unstudied })
-      setIsProcessing(false)
-    }, 100)
-  }
-
-  const handleCloseTutorial = () => {
-    setShowTutorial(false)
-    localStorage.setItem("hanzi-tutorial-seen", "true")
-  }
-
-  const handleShowTutorial = () => {
-    setShowTutorial(true)
-  }
-
-  if (shuffledCards.length === 0) {
-    return <div>Carregando...</div>
-  }
-
-  const currentCard = shuffledCards[currentIndex]
-  const remaining = shuffledCards.length - currentIndex - 1
-
-  return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      {showTutorial && <TutorialOverlay studyMode={studyMode} onClose={handleCloseTutorial} />}
-
-      {showQuitModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-card border-2 border-border rounded-xl p-6 max-w-md w-full shadow-2xl">
-            <h3 className="text-xl font-semibold mb-3">Encerrar Estudo</h3>
-            <p className="text-muted-foreground mb-6">
-              Tem certeza que deseja encerrar o estudo? Seu progresso até aqui será salvo.
-            </p>
-            <div className="flex gap-3">
-              <Button variant="outline" onClick={() => setShowQuitModal(false)} className="flex-1">
-                Continuar Estudando
-              </Button>
-              <Button variant="destructive" onClick={handleConfirmQuit} className="flex-1">
-                Encerrar
-              </Button>
+  if (!card) return <div className="p-6">Carregando...</div>
+  const missingOptions = isQuiz && pool && options.length < 4
+  return <div className="flex min-h-screen flex-col bg-background text-foreground">
+    {showTutorial && <TutorialOverlay studyMode="reading" onClose={() => { setShowTutorial(false); localStorage.setItem("hanzi-tutorial-seen", "true") }} />}
+    {showQuit && <div role="dialog" aria-modal="true" aria-labelledby="quit-title" className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-4"><div className="flex w-full max-w-md flex-col gap-4 rounded-xl border border-border bg-card p-6 text-card-foreground"><h2 id="quit-title" className="text-xl font-semibold">Encerrar estudo?</h2><p className="text-muted-foreground">Seu progresso até aqui será salvo.</p><div className="flex gap-3"><Button variant="outline" className="flex-1" onClick={() => setShowQuit(false)}>Continuar estudando</Button><Button variant="destructive" className="flex-1" onClick={() => onComplete({ correct, incorrect, unstudied: cards.slice(index) })}>Encerrar</Button></div></div></div>}
+    <header className="border-b border-border"><div className="container mx-auto flex items-center justify-between px-4 py-4"><div>{!isQuiz && studyMode === "reading" && <Button variant="ghost" size="sm" onClick={() => setShowTutorial(true)}><HelpCircle aria-hidden="true" /> Como utilizar?</Button>}</div><p className="text-sm text-muted-foreground">{index + 1} / {cards.length}</p><Button variant="ghost" size="sm" disabled={!!selected || !!exit} onClick={() => setShowQuit(true)}>Encerrar</Button></div></header>
+    <main className="flex flex-1 flex-col items-center justify-center gap-5 p-4">
+      <div className={`flex w-full items-center justify-center gap-3 ${studyMode === "writing" && flipped ? "max-w-3xl" : "max-w-md"}`}>
+        <div className="w-full" style={{ perspective: "1200px" }}>
+          <div className="relative h-96 w-full transition-transform duration-300" style={{ transform: exit === "left" ? "translateX(-150%) rotate(-20deg)" : exit === "right" ? "translateX(150%) rotate(20deg)" : undefined }}>
+            <div {...(studyMode === "reading" && !isQuiz ? swipeHandlers : {})} className="relative h-full w-full" style={{ transformStyle: "preserve-3d", transition: "transform 0.6s", transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)" }}>
+              <div aria-hidden={flipped} inert={flipped} className="absolute inset-0 flex flex-col items-center justify-center gap-5 rounded-xl border-2 border-border bg-card p-5 text-card-foreground shadow-xl" style={{ backfaceVisibility: "hidden" }}>
+                {studyMode === "writing" ? <><p className="text-2xl font-semibold text-primary">{card.pinyin}</p><HanziDrawing key={index} onChange={setDrawing} /><label className="text-center text-sm text-muted-foreground">Ou digite o caractere para comparar <input value={typedDrawing} onChange={(event) => setTypedDrawing(event.target.value)} maxLength={8} className="ml-2 w-20 rounded border border-border bg-background px-2 py-1 text-center text-foreground" /></label></> : <><span lang="zh" className="hanzi-display text-8xl">{card.hanzi}</span>{studyMode === "meaning" && showMeaningPinyin && <span className="text-xl text-primary">{card.pinyin}</span>}{!isQuiz && <button type="button" onClick={() => setFlipped(true)} className="flex items-center gap-2 text-sm text-muted-foreground"><RotateCw aria-hidden="true" className="size-4" /> Toque ou pressione Espaço para revelar</button>}</>}
+              </div>
+              <div aria-hidden={!flipped} inert={!flipped} className="absolute inset-0 flex flex-col items-center justify-center gap-4 rounded-xl border-2 border-primary bg-card p-5 text-center text-card-foreground shadow-xl" style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}><span lang="zh" className="hanzi-display text-7xl">{card.hanzi}</span>{card.pinyin && <span className="text-2xl font-semibold text-primary">{card.pinyin}</span>}{studyMode === "meaning" && <span className="text-lg">{primaryMeaning(card.meaning)}</span>}</div>
             </div>
           </div>
         </div>
-      )}
-
-      {isProcessing && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-card border-2 border-border rounded-xl p-8 flex flex-col items-center gap-4">
-            <Loader2 className="h-12 w-12 animate-spin text-primary" />
-            <p className="text-lg font-medium">Processando resultados...</p>
-          </div>
-        </div>
-      )}
-
-      <header className="border-b border-border">
-        <div className="container mx-auto px-4 py-4 flex items-center justify-between">
-          <Button variant="ghost" size="sm" onClick={handleShowTutorial} className="gap-2">
-            <HelpCircle className="h-4 w-4" />
-            Como utilizar?
-          </Button>
-          <div className="text-sm text-muted-foreground">
-            {currentIndex + 1} / {shuffledCards.length}
-          </div>
-          <div className="w-[120px]" /> {/* Spacer for centering */}
-        </div>
-      </header>
-
-      <main className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-md">
-          <div className="relative" style={{ perspective: "1200px", minHeight: "450px" }}>
-            {shuffledCards.slice(currentIndex).map((card, stackIndex) => {
-              const isActive = stackIndex === 0
-              const maxVisibleCards = 8
-
-              if (stackIndex >= maxVisibleCards) return null
-
-              return (
-                <div
-                  key={`stack-${currentIndex + stackIndex}`}
-                  className={`absolute inset-0 border-2 rounded-xl ${
-                    isActive ? "border-border bg-card shadow-2xl" : "border-border/50 bg-card/80"
-                  }`}
-                  style={{
-                    transform: `
-                      translateY(${stackIndex * 6}px) 
-                      translateX(${stackIndex * 3}px) 
-                      scale(${1 - stackIndex * 0.02})
-                      rotateX(${stackIndex * 1}deg)
-                      ${isActive && exitDirection === "left" ? "translateX(-150%) rotate(-20deg)" : ""}
-                      ${isActive && exitDirection === "right" ? "translateX(150%) rotate(20deg)" : ""}
-                    `,
-                    zIndex: maxVisibleCards - stackIndex,
-                    opacity: Math.max(0.3, 1 - stackIndex * 0.1),
-                    transition:
-                      isActive && exitDirection
-                        ? "transform 0.3s ease-out, opacity 0.3s ease-out"
-                        : isActive
-                          ? "none"
-                          : "transform 0.3s ease, opacity 0.3s ease",
-                    pointerEvents: isActive ? "auto" : "none",
-                  }}
-                >
-                  {isActive && !isTransitioning && (
-                    <div
-                      {...swipeHandlers}
-                      className="w-full h-full cursor-pointer"
-                      style={{
-                        aspectRatio: "3/4",
-                        minHeight: "400px",
-                        transformStyle: "preserve-3d",
-                        transition: "transform 0.6s",
-                        transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
-                      }}
-                    >
-                      <div
-                        className="absolute inset-0 bg-card border-2 border-border rounded-xl shadow-xl flex items-center justify-center p-8"
-                        style={{
-                          backfaceVisibility: "hidden",
-                          WebkitBackfaceVisibility: "hidden",
-                          transform: "rotateY(0deg)",
-                        }}
-                      >
-                        <div className="text-center">
-                          {studyMode === "reading" ? (
-                            <div className="hanzi-display mb-8 text-8xl">
-                              {currentCard.hanzi}
-                            </div>
-                          ) : (
-                            <div className="mb-8 text-center">
-                              {currentCard.pinyin && <div className="text-3xl font-semibold text-primary">{currentCard.pinyin}</div>}
-                            </div>
-                          )}
-                          <div className="text-sm text-muted-foreground flex items-center justify-center gap-2">
-                            <RotateCw className="h-4 w-4" />
-                            Pressione <kbd className="px-2 py-1 bg-muted rounded">Espaço</kbd> ou toque para revelar {studyMode === "writing" ? "o Hanzi." : "o pinyin."}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div
-                        className="absolute inset-0 bg-card border-2 border-primary rounded-xl shadow-2xl flex items-center justify-center p-8"
-                        style={{
-                          backfaceVisibility: "hidden",
-                          WebkitBackfaceVisibility: "hidden",
-                          transform: "rotateY(180deg)",
-                        }}
-                      >
-                        <div className="text-center space-y-4">
-                          {studyMode === "writing" ? (
-                            <>
-                              <div className="hanzi-display mb-4 text-7xl">
-                                {currentCard.hanzi}
-                              </div>
-                              {currentCard.pinyin && (
-                                <div className="text-2xl text-primary font-semibold">{currentCard.pinyin}</div>
-                              )}
-                            </>
-                          ) : (
-                            <>
-                              <div className="hanzi-display mb-4 text-6xl">
-                                {currentCard.hanzi}
-                              </div>
-                              {currentCard.pinyin && (
-                                <div className="text-2xl text-primary font-semibold">{currentCard.pinyin}</div>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {!isActive && (
-                    <div className="w-full h-full flex items-center justify-center" style={{ minHeight: "400px" }}>
-                      <div className="hanzi-display text-6xl opacity-50">
-                        {card.hanzi}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="mt-6 flex gap-4">
-            <Button
-              onClick={handleIncorrect}
-              variant="destructive"
-              className="flex-1 h-16 text-lg"
-              disabled={!isFlipped}
-            >
-              <ArrowLeft className="mr-2 h-5 w-5" />
-              Errei
-            </Button>
-            <Button onClick={handleCorrect} className="flex-1 h-16 text-lg" disabled={!isFlipped}>
-              Acertei
-              <ArrowRight className="ml-2 h-5 w-5" />
-            </Button>
-          </div>
-
-          <div className="mt-4">
-            <Button variant="outline" onClick={handleQuitStudy} className="w-full h-12 text-base bg-transparent">
-              Encerrar Estudo (ESC)
-            </Button>
-          </div>
-
-          <div className="mt-6 text-center text-sm text-muted-foreground space-y-2">
-            <p>
-              <strong>Web:</strong> Espaço para virar, ← para errado, → para certo
-            </p>
-            <p>
-              <strong>Mobile:</strong> Toque para virar, deslize para responder
-            </p>
-          </div>
-
-          {remaining > 0 && (
-            <div className="mt-4 text-center text-sm text-muted-foreground">
-              {remaining} {remaining === 1 ? "card restante" : "cards restantes"}
-            </div>
-          )}
-        </div>
-      </main>
-    </div>
-  )
+        {studyMode === "writing" && flipped && <div className="flex h-96 w-full animate-in fade-in slide-in-from-left-8 duration-500 flex-col items-center justify-center gap-4 rounded-xl border-2 border-border bg-card p-4 text-card-foreground shadow-xl" style={{ animationDelay: "600ms", animationFillMode: "backwards" }}><p className="text-sm font-medium">Seu desenho</p>{drawing ? <Image src={drawing} alt="Seu desenho para comparação" width={600} height={600} unoptimized className="w-full max-w-64" /> : <span lang="zh" className="hanzi-display text-7xl">{typedDrawing}</span>}</div>}
+      </div>
+      <div className="flex w-full max-w-md flex-col gap-3">
+        {isQuiz ? <><p className="text-center text-sm text-muted-foreground">{studyMode === "meaning" ? "Qual é o significado principal?" : "Qual é o pinyin?"}</p>{poolError ? <div className="flex flex-col gap-2"><p className="text-sm text-destructive">Não foi possível carregar as alternativas.</p><Button variant="outline" onClick={() => void mutate()}>Tentar novamente</Button></div> : !pool ? <p className="text-center text-sm text-muted-foreground">Carregando alternativas...</p> : missingOptions ? <p className="text-center text-sm text-destructive">Não há alternativas suficientes para este card.</p> : <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Alternativas">{options.map((option) => <Button key={option} type="button" variant="outline" disabled={selected !== null} onClick={() => selectOption(option)} className={`h-auto min-h-12 whitespace-normal text-center ${selected && option === answer ? "border-primary bg-primary/10 text-foreground" : selected === option ? "border-destructive bg-destructive/10 text-foreground" : ""}`}>{option}</Button>)}</div>}{selected && <p role="status" className="text-center font-semibold">{selected === answer ? "Você acertou!" : `Você errou. Resposta: ${answer}`}</p>}</> : studyMode === "writing" && !flipped ? <Button className="h-14" disabled={!drawing && !typedDrawing.trim()} onClick={() => setFlipped(true)}>Pronto!</Button> : <div className="flex gap-3"><Button variant="destructive" className="h-14 flex-1" disabled={!flipped || !!exit} onClick={() => finishCard(false)}><ArrowLeft aria-hidden="true" /> Errei</Button><Button className="h-14 flex-1" disabled={!flipped || !!exit} onClick={() => finishCard(true)}>Acertei <ArrowRight aria-hidden="true" /></Button></div>}
+        <Button variant="outline" onClick={() => setShowQuit(true)} disabled={!!selected || !!exit}>Encerrar estudo (ESC)</Button>
+        {!isQuiz && <p className="text-center text-sm text-muted-foreground">{studyMode === "writing" ? "Compare seu desenho e avalie sua resposta." : "Espaço para virar · ← errei · → acertei"}</p>}
+      </div>
+    </main>
+  </div>
 }

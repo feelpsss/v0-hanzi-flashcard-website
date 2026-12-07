@@ -1,6 +1,7 @@
 "use client"
 
 import { Button } from "@/components/ui/button"
+import { primaryMeaning } from "@/lib/flashcard"
 import { Home, RefreshCw, Download } from "lucide-react"
 import html2canvas from "html2canvas"
 import { useRef, useState } from "react"
@@ -80,7 +81,7 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
             <div style="font-size: 24px;">${card.hanzi}</div>
             <div style="font-size: 14px;">
               <div style="color: ${isDark ? "#a3a3a3" : "#737373"};">${card.pinyin || "Leitura não cadastrada"}</div>
-              <div style="color: ${isDark ? "#fafafa" : "#262626"};">${card.meaning || "Significado não cadastrado"}</div>
+              <div style="color: ${isDark ? "#fafafa" : "#262626"};">${primaryMeaning(card.meaning || "") || "Significado não cadastrado"}</div>
             </div>
           </div>
         `
@@ -230,7 +231,7 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
                         <div className="text-muted-foreground">
                           {card.pinyin || "Leitura não cadastrada"}
                         </div>
-                        <div>{card.meaning || "Significado não cadastrado"}</div>
+                        <div>{primaryMeaning(card.meaning || "") || "Significado não cadastrado"}</div>
                       </div>
                     </div>
                   ))
@@ -254,7 +255,7 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
                         <div className="text-muted-foreground">
                           {card.pinyin || "Leitura não cadastrada"}
                         </div>
-                        <div>{card.meaning || "Significado não cadastrado"}</div>
+                        <div>{primaryMeaning(card.meaning || "") || "Significado não cadastrado"}</div>
                       </div>
                     </div>
                   ))
@@ -275,7 +276,7 @@ export function ResultsScreen({ results, onRestart, onRestartErrors, onHome }: R
                         <div className="text-muted-foreground">
                           {card.pinyin || "Leitura não cadastrada"}
                         </div>
-                        <div>{card.meaning || "Significado não cadastrado"}</div>
+                        <div>{primaryMeaning(card.meaning || "") || "Significado não cadastrado"}</div>
                       </div>
                     </div>
                   ))}

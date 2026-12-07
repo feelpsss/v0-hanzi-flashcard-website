@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input"
 import { PinyinToneInput } from "@/components/pinyin-tone-input"
 import { Moon, Sun, BookOpen, Plus, Check, Play, Download, Upload, Library, Trash2, FileText, Search, LoaderCircle, FolderOpen, FolderPlus, X } from "lucide-react"
 import type { HanziCharacterSearchResult } from "@/lib/hanzi-character"
-import type { Flashcard, FlashcardCategory, StudyResults } from "@/lib/flashcard"
+import type { Flashcard, FlashcardCategory, StudyResults, StudyMode as StudyModeType, ReadingFormat } from "@/lib/flashcard"
+import { StudySetup, studySetupError } from "@/components/study-setup"
 import { StudyMode } from "@/components/study-mode"
 import { ResultsScreen } from "@/components/results-screen"
 import { HanziCatalog } from "@/components/hanzi-catalog"
@@ -19,7 +20,10 @@ import { FileHanziPicker } from "@/components/file-hanzi-picker"
 
 export default function HomePage() {
   const [darkMode, setDarkMode] = useState(false)
-  const [studyMode, setStudyMode] = useState<"reading" | "writing" | null>(null)
+  const [studyMode, setStudyMode] = useState<StudyModeType | null>(null)
+  const [studyStep, setStudyStep] = useState<1 | 2>(1)
+  const [readingFormat, setReadingFormat] = useState<ReadingFormat>("flashcard")
+  const [showMeaningPinyin, setShowMeaningPinyin] = useState(false)
   const [view, setView] = useState<"home" | "study" | "results" | "catalog">("home")
   const [flashcards, setFlashcards] = useState<Flashcard[]>([])
   const [hanziSearchQuery, setHanziSearchQuery] = useState("")
@@ -49,7 +53,7 @@ export default function HomePage() {
     const savedDarkMode = localStorage.getItem("darkMode") === "true"
     setDarkMode(savedDarkMode)
     const savedStudyMode = localStorage.getItem("studyMode")
-    if (savedStudyMode === "reading" || savedStudyMode === "writing") {
+    if (savedStudyMode === "reading" || savedStudyMode === "writing" || savedStudyMode === "meaning") {
       setStudyMode(savedStudyMode)
     }
     if (savedDarkMode) {
@@ -179,7 +183,7 @@ export default function HomePage() {
             document.documentElement.classList.remove("dark")
           }
         }
-        if (data.studyMode === "reading" || data.studyMode === "writing") {
+        if (data.studyMode === "reading" || data.studyMode === "writing" || data.studyMode === "meaning") {
           setStudyMode(data.studyMode)
           localStorage.setItem("studyMode", data.studyMode)
         }
@@ -203,7 +207,7 @@ export default function HomePage() {
     setShowImportModal(false)
   }
 
-  const handleStudyModeChange = (mode: "reading" | "writing") => {
+  const handleStudyModeChange = (mode: StudyModeType) => {
     setStudyMode(mode)
     localStorage.setItem("studyMode", mode)
   }
@@ -398,6 +402,8 @@ export default function HomePage() {
         <StudyMode
           flashcards={cardsToStudy}
           studyMode={studyMode}
+          readingFormat={readingFormat}
+          showMeaningPinyin={showMeaningPinyin}
           onComplete={handleStudyComplete}
         onBack={() => {
           setView("home")
@@ -464,6 +470,12 @@ export default function HomePage() {
           flashcards={flashcards}
           customCategories={customCategories}
           studyMode={studyMode}
+          studyStep={studyStep}
+          onStudyStepChange={setStudyStep}
+          readingFormat={readingFormat}
+          onReadingFormatChange={setReadingFormat}
+          showMeaningPinyin={showMeaningPinyin}
+          onShowMeaningPinyinChange={setShowMeaningPinyin}
           searchQuery={hanziSearchQuery}
           searchResults={hanziSearchResults}
           selectedResultIndex={selectedSearchResultIndex}
@@ -645,7 +657,9 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-col gap-4">
-            <section className="flex flex-col gap-4 rounded-lg border border-border p-4 lg:h-[calc(100vh-10rem)] lg:min-h-0" aria-labelledby="selected-flashcards-title">
+            <section className="flex flex-col gap-4 rounded-lg border border-border p-4" aria-label="Preparação do estudo">
+              <StudySetup cards={flashcards} step={flashcards.length ? studyStep : 1} onStepChange={setStudyStep} mode={studyMode} onModeChange={handleStudyModeChange} format={readingFormat} onFormatChange={setReadingFormat} showPinyin={showMeaningPinyin} onShowPinyinChange={setShowMeaningPinyin} />
+              {(studyStep === 1 || flashcards.length === 0) && <>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 id="selected-flashcards-title" className="font-semibold">Flashcards adicionados</h3>
@@ -666,7 +680,7 @@ export default function HomePage() {
                       className={`group relative flex h-12 min-w-12 max-w-24 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-card px-1 text-center leading-none transition-shadow hover:shadow-md ${card.hanzi.length === 1 ? "text-2xl" : "text-lg"}`}
                       title={card.hanzi}
                     >
-                      <span className="truncate">{card.hanzi}</span>
+                      <span lang="zh" className="hanzi-display truncate">{card.hanzi}</span>
                       <button
                         type="button"
                         onClick={() => handleDeleteCard(index)}
@@ -739,46 +753,10 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-3 border-t border-border pt-4" aria-labelledby="study-mode-title">
-                <h3 id="study-mode-title" className="text-sm font-medium">Selecione o que deseja estudar</h3>
-                <div className="flex w-full flex-col rounded-lg border border-border bg-muted p-1" role="group" aria-labelledby="study-mode-title">
-                  <button
-                    type="button"
-                    onClick={() => handleStudyModeChange("reading")}
-                    className={`rounded-md px-3 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "reading" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                    aria-pressed={studyMode === "reading"}
-                  >
-                    Reconhecer caracteres
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleStudyModeChange("writing")}
-                    className={`rounded-md px-3 py-1.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${studyMode === "writing" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                    aria-pressed={studyMode === "writing"}
-                  >
-                    Escrever caracteres
-                  </button>
-                  <button
-                    type="button"
-                    disabled
-                    className="rounded-md px-3 py-1.5 text-left text-sm font-medium text-muted-foreground opacity-60"
-                  >
-                    Entender significados <span className="text-xs">(em breve)</span>
-                  </button>
-                </div>
-                <Button
-                  onClick={() => setView("study")}
-                  disabled={sessionFlashcards.length === 0 || studyMode === null}
-                  className="h-20 flex flex-col gap-1 text-lg"
-                >
-                  <Play className="h-6 w-6" />
-                  <span>Estudar</span>
-                  <span className="text-xs">
-                    {sessionFlashcards.length} {sessionFlashcards.length === 1 ? "card" : "cards"}
-                  </span>
-                </Button>
-              </div>
+              </>}
             </section>
+            {studyStep === 2 && studySetupError(flashcards, studyMode, readingFormat) && <p className="text-sm text-destructive" role="alert">{studySetupError(flashcards, studyMode, readingFormat)}</p>}
+            <Button onClick={() => setView("study")} disabled={sessionFlashcards.length === 0 || studyStep !== 2 || studyMode === null || !!studySetupError(flashcards, studyMode, readingFormat)} className="h-16 w-full text-lg"><Play aria-hidden="true" /> Estudar <span className="text-sm">{sessionFlashcards.length} {sessionFlashcards.length === 1 ? "card" : "cards"}</span></Button>
           </div>
         </div>
         </div>

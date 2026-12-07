@@ -1,10 +1,10 @@
 import type React from "react"
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { Noto_Sans, Geist_Mono } from "next/font/google"
 import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
 
-const _geist = Geist({ subsets: ["latin"] })
+const _notoSans = Noto_Sans({ subsets: ["latin", "latin-ext"] })
 const _geistMono = Geist_Mono({ subsets: ["latin"], variable: "--loaded-font-mono" })
 
 export const metadata: Metadata = {
@@ -37,8 +37,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="pt-BR">
-      <body className={`${_geist.className} ${_geistMono.variable} font-sans antialiased`}>
+    <html lang="pt-BR" className="bg-background">
+      <body className={`${_notoSans.className} ${_geistMono.variable} font-sans antialiased`}>
         {children}
         <Analytics />
       </body>
